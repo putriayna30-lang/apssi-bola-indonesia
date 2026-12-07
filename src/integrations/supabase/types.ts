@@ -14,6 +14,46 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_logs: {
+        Row: {
+          action: string
+          changed_by: string | null
+          created_at: string
+          id: string
+          ip_address: string | null
+          new_data: Json | null
+          old_data: Json | null
+          record_id: string
+          table_name: string
+          user_agent: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          changed_by?: string | null
+          created_at?: string
+          id?: string
+          ip_address?: string | null
+          new_data?: Json | null
+          old_data?: Json | null
+          record_id: string
+          table_name: string
+          user_agent?: string | null
+        }
+        Update: {
+          action?: string
+          changed_by?: string | null
+          created_at?: string
+          id?: string
+          ip_address?: string | null
+          new_data?: Json | null
+          old_data?: Json | null
+          record_id?: string
+          table_name?: string
+          user_agent?: string | null
+        }
+        Relationships: []
+      }
       football_ids: {
         Row: {
           code: string
@@ -45,6 +85,120 @@ export type Database = {
             foreignKeyName: "football_ids_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      governance_approvals: {
+        Row: {
+          created_at: string
+          entity_id: string
+          entity_type: string
+          id: string
+          notes: string | null
+          requester_id: string
+          reviewed_by: string | null
+          scope_city_id: string | null
+          status: string
+          target_scope: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          entity_id: string
+          entity_type: string
+          id?: string
+          notes?: string | null
+          requester_id: string
+          reviewed_by?: string | null
+          scope_city_id?: string | null
+          status?: string
+          target_scope: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          notes?: string | null
+          requester_id?: string
+          reviewed_by?: string | null
+          scope_city_id?: string | null
+          status?: string
+          target_scope?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "governance_approvals_requester_id_fkey"
+            columns: ["requester_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      identity_verifications: {
+        Row: {
+          birth_date: string
+          city_id: string
+          created_at: string
+          document_file_path: string
+          document_number_hash: string | null
+          document_type: string
+          full_name: string
+          id: string
+          rejection_reason: string | null
+          selfie_file_path: string | null
+          status: string
+          updated_at: string
+          user_id: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          birth_date: string
+          city_id: string
+          created_at?: string
+          document_file_path: string
+          document_number_hash?: string | null
+          document_type: string
+          full_name: string
+          id?: string
+          rejection_reason?: string | null
+          selfie_file_path?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          birth_date?: string
+          city_id?: string
+          created_at?: string
+          document_file_path?: string
+          document_number_hash?: string | null
+          document_type?: string
+          full_name?: string
+          id?: string
+          rejection_reason?: string | null
+          selfie_file_path?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "identity_verifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -182,6 +336,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      approve_football_id_activation: {
+        Args: { _approval_id: string; _notes: string }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
