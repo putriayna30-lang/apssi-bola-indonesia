@@ -35,3 +35,12 @@ use the editor.
 - Signed-in pages live under `src/routes/_authenticated/` (ssr:false) and query Cloud directly via RLS; shared identity query in `src/lib/me.ts`. Why: session lives in browser storage.
 - Public Football ID verification goes only through the `verify_football_id` SECURITY DEFINER function returning minimum fields. Why: no personal data on public endpoints.
 - Football IDs and profiles are created by the `handle_new_user` trigger on signup; status changes to active only via authorized admins (not yet built).
+
+## External Supabase workflow (Copilot / external agents)
+This project's owner continues development with GitHub Copilot against their OWN external Supabase project. For that workflow these rules override the "Database" line in the Lovable block above. Full guide: `docs/supabase-external.md`.
+- Agents MAY create, edit and push migrations in `supabase/migrations/` (Supabase CLI, `YYYYMMDDHHMMSS_name.sql`) and run `supabase link`, `supabase db push`, `supabase gen types` without asking. Why: owner manages schema directly via external Supabase.
+- Never edit `drizzle/` (Lovable Cloud history) and never reuse a migration timestamp; schema changes are additive (no DROP/rename without explicit owner approval). Why: keeps both databases recoverable.
+- Every new public table: CREATE → GRANT → ENABLE RLS → policies with `(select auth.uid())`, `TO authenticated`; SECURITY DEFINER functions set `search_path = public`. Why: baseline ch.11 RLS-first.
+- Roles only in `public.user_roles` checked via `public.has_role()`; never on profiles. Minors' data readable only by verified guardian or authorized scope. Why: baseline ch.10/12.
+- Keys come from `.env.local` (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF`); never commit secrets or service_role key to browser code.
+- Gap analysis and phase plan: `docs/audit-gap.md`; update its checklist when a phase lands.
