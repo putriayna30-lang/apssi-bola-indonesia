@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -340,12 +340,58 @@ export type Database = {
         Args: { _approval_id: string; _notes: string }
         Returns: undefined
       }
+      assign_identity_verification_scope: {
+        Args: { _approval_id: string; _organization: string }
+        Returns: undefined
+      }
+      can_access_identity_approval: {
+        Args: { _approval_id: string }
+        Returns: boolean
+      }
+      can_access_identity_document: {
+        Args: { _object_name: string }
+        Returns: boolean
+      }
+      can_access_identity_verification: {
+        Args: { _verification_id: string }
+        Returns: boolean
+      }
+      check_identity_duplicate_alerts: {
+        Args: { _verification_id: string }
+        Returns: {
+          created_at: string
+          full_name: string
+          id: string
+          status: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
         Returns: boolean
+      }
+      review_identity_verification: {
+        Args: {
+          _approval_id: string
+          _decision: string
+          _notes: string
+          _rejection_reason: string
+        }
+        Returns: undefined
+      }
+      submit_identity_verification: {
+        Args: {
+          _birth_date: string
+          _city_id: string
+          _document_file_path: string
+          _document_number_hash: string
+          _document_type: string
+          _full_name: string
+          _selfie_file_path: string
+        }
+        Returns: string
       }
       verify_football_id: {
         Args: { _code: string }

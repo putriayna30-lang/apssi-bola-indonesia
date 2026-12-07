@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { Home, ShieldCheck, Building2, IdCard, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -11,12 +11,13 @@ const tabs = [
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const isAdminPortal = useLocation().pathname.startsWith("/admin");
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-background">
+    <div className={`mx-auto flex min-h-dvh w-full flex-col bg-background ${isAdminPortal ? "max-w-7xl" : "max-w-md"}`}>
       <main className="flex-1 pb-24">{children}</main>
       <nav
         aria-label="Navigasi utama"
-        className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-md border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+        className={`fixed inset-x-0 bottom-0 z-40 mx-auto w-full border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur ${isAdminPortal ? "max-w-7xl" : "max-w-md"}`}
       >
         <ul className="grid grid-cols-5">
           {tabs.map(({ to, label, icon: Icon }) => (

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { myIdentityQuery } from "@/lib/me";
 import { REGENCIES } from "@/lib/labels";
+import { isReviewAdmin } from "@/lib/admin-review";
 
 export const Route = createFileRoute("/_authenticated/profil")({
   loader: ({ context }) => context.queryClient.ensureQueryData(myIdentityQuery),
@@ -93,6 +94,14 @@ function Profile() {
       </form>
 
       <div className="px-5 pt-8">
+        <Link to="/verifikasi-identitas" className="flex min-h-12 items-center justify-between rounded-xl border bg-card px-4 text-sm font-semibold text-foreground">
+          Verifikasi identitas <span aria-hidden className="text-accent">→</span>
+        </Link>
+        {isReviewAdmin(data.roles) ? (
+          <Link to="/admin/verifikasi" className="mt-3 flex min-h-12 items-center justify-between rounded-xl border border-primary/25 bg-primary/5 px-4 text-sm font-semibold text-foreground">
+            Portal Admin &amp; Verifikasi ID <span aria-hidden className="text-primary">→</span>
+          </Link>
+        ) : null}
         <h2 className="text-sm font-bold">Peran</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {data.roles.length ? data.roles.join(", ") : "Belum ada peran. Peran diberikan melalui persetujuan organisasi."}

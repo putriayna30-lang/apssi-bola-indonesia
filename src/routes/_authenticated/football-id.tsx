@@ -47,9 +47,14 @@ function MyId() {
                 <span className={`rounded-full px-3 py-1 text-xs font-semibold ${status.tone}`}>{status.label}</span>
               ) : null}
               {fid.status === "pending" ? (
-                <p className="text-center text-xs text-muted-foreground">
-                  ID Anda akan aktif setelah identitas diverifikasi oleh organisasi yang berwenang.
-                </p>
+                <div className="space-y-3 text-center">
+                  <p className="text-xs text-muted-foreground">
+                    ID Anda akan aktif setelah identitas diverifikasi oleh organisasi yang berwenang.
+                  </p>
+                  <Link to="/verifikasi-identitas" className="inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold text-accent underline-offset-4 hover:underline">
+                    Ajukan verifikasi identitas
+                  </Link>
+                </div>
               ) : null}
             </div>
           </div>

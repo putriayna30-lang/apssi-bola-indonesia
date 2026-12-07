@@ -16,6 +16,8 @@ import { Route as OrganisasiRouteImport } from './routes/organisasi'
 import { Route as VerifikasiRouteImport } from './routes/verifikasi'
 import { Route as AuthenticatedFootballIdRouteImport } from './routes/_authenticated/football-id'
 import { Route as AuthenticatedProfilRouteImport } from './routes/_authenticated/profil'
+import { Route as AuthenticatedVerifikasiIdentitasRouteImport } from './routes/_authenticated/verifikasi-identitas'
+import { Route as AuthenticatedAdminVerifikasiRouteImport } from './routes/_authenticated/admin/verifikasi'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -51,6 +53,18 @@ const AuthenticatedProfilRoute = AuthenticatedProfilRouteImport.update({
   path: '/profil',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedVerifikasiIdentitasRoute =
+  AuthenticatedVerifikasiIdentitasRouteImport.update({
+    id: '/verifikasi-identitas',
+    path: '/verifikasi-identitas',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminVerifikasiRoute =
+  AuthenticatedAdminVerifikasiRouteImport.update({
+    id: '/admin/verifikasi',
+    path: '/admin/verifikasi',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -59,6 +73,8 @@ export interface FileRoutesByFullPath {
   '/verifikasi': typeof VerifikasiRoute
   '/football-id': typeof AuthenticatedFootballIdRoute
   '/profil': typeof AuthenticatedProfilRoute
+  '/verifikasi-identitas': typeof AuthenticatedVerifikasiIdentitasRoute
+  '/admin/verifikasi': typeof AuthenticatedAdminVerifikasiRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -67,6 +83,8 @@ export interface FileRoutesByTo {
   '/verifikasi': typeof VerifikasiRoute
   '/football-id': typeof AuthenticatedFootballIdRoute
   '/profil': typeof AuthenticatedProfilRoute
+  '/verifikasi-identitas': typeof AuthenticatedVerifikasiIdentitasRoute
+  '/admin/verifikasi': typeof AuthenticatedAdminVerifikasiRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -77,13 +95,30 @@ export interface FileRoutesById {
   '/verifikasi': typeof VerifikasiRoute
   '/_authenticated/football-id': typeof AuthenticatedFootballIdRoute
   '/_authenticated/profil': typeof AuthenticatedProfilRoute
+  '/_authenticated/verifikasi-identitas': typeof AuthenticatedVerifikasiIdentitasRoute
+  '/_authenticated/admin/verifikasi': typeof AuthenticatedAdminVerifikasiRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/auth' | '/organisasi' | '/verifikasi' | '/football-id' | '/profil'
+    | '/'
+    | '/auth'
+    | '/organisasi'
+    | '/verifikasi'
+    | '/football-id'
+    | '/profil'
+    | '/verifikasi-identitas'
+    | '/admin/verifikasi'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/organisasi' | '/verifikasi' | '/football-id' | '/profil'
+  to:
+    | '/'
+    | '/auth'
+    | '/organisasi'
+    | '/verifikasi'
+    | '/football-id'
+    | '/profil'
+    | '/verifikasi-identitas'
+    | '/admin/verifikasi'
   id:
     | '__root__'
     | '/'
@@ -93,6 +128,8 @@ export interface FileRouteTypes {
     | '/verifikasi'
     | '/_authenticated/football-id'
     | '/_authenticated/profil'
+    | '/_authenticated/verifikasi-identitas'
+    | '/_authenticated/admin/verifikasi'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -154,17 +191,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProfilRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/verifikasi-identitas': {
+      id: '/_authenticated/verifikasi-identitas'
+      path: '/verifikasi-identitas'
+      fullPath: '/verifikasi-identitas'
+      preLoaderRoute: typeof AuthenticatedVerifikasiIdentitasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/verifikasi': {
+      id: '/_authenticated/admin/verifikasi'
+      path: '/admin/verifikasi'
+      fullPath: '/admin/verifikasi'
+      preLoaderRoute: typeof AuthenticatedAdminVerifikasiRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedFootballIdRoute: typeof AuthenticatedFootballIdRoute
   AuthenticatedProfilRoute: typeof AuthenticatedProfilRoute
+  AuthenticatedVerifikasiIdentitasRoute: typeof AuthenticatedVerifikasiIdentitasRoute
+  AuthenticatedAdminVerifikasiRoute: typeof AuthenticatedAdminVerifikasiRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedFootballIdRoute: AuthenticatedFootballIdRoute,
   AuthenticatedProfilRoute: AuthenticatedProfilRoute,
+  AuthenticatedVerifikasiIdentitasRoute: AuthenticatedVerifikasiIdentitasRoute,
+  AuthenticatedAdminVerifikasiRoute: AuthenticatedAdminVerifikasiRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
