@@ -73,7 +73,7 @@ type ReviewTicket = {
 };
 type QueueStatus = "pending" | "approved" | "rejected" | "all";
 type ReviewDecision = "approved" | "rejected" | "escalated";
-type WorkspaceTab = "reviews" | "sanctions";
+type WorkspaceTab = "reviews" | "sanctions" | "corrections";
 type InvestigationRow = {
   id: string;
   user_id: string;
@@ -104,6 +104,17 @@ type GuardianReviewRecord = {
   family_card_file_path: string | null;
   verification_status: string;
 };
+type NameCorrectionRow = {
+  id: string;
+  user_id: string;
+  current_name: string;
+  requested_name: string;
+  reason: string;
+  legal_document_file_path: string;
+  status: string;
+  created_at: string;
+};
+
 type ChildConsentRecord = {
   id: string;
   status: string;
@@ -206,6 +217,7 @@ function AdminVerificationPortal() {
   const { data: identity } = useSuspenseQuery(myIdentityQuery);
   const allowed = isReviewAdmin(identity.roles);
   const provincial = isProvincialReviewer(identity.roles);
+  const canProcessNameCorrections = identity.roles.includes("platform_super_admin") || provincial;
   const canInvestigate = identity.roles.includes("platform_super_admin") || provincial;
   const queryClient = useQueryClient();
   const queue = useQuery({
@@ -262,6 +274,16 @@ function AdminVerificationPortal() {
     mutationFn: async (path: string) => {
       const { data, error } = await supabase.storage.from("identity-documents").createSignedUrl(path, 60);
       if (error || !data?.signedUrl) throw new Error("Pratinjau dokumen tidak tersedia.");
+      if (selected) {
+        const { error: logError } = await rpcClient.rpc("log_sensitive_data_access", {
+          _target_user_id: selected.verification.user_id,
+          _access_type: "view_identity_document",
+          _resource_path: path,
+          _access_reason: "Verifikasi dokumen identitas atlet",
+          _metadata: { source: "admin_verification", expires_seconds: 60 },
+        });
+        if (logError) throw logError;
+      }
       return data.signedUrl;
     },
     onSuccess: setSignedUrl,
@@ -271,6 +293,16 @@ function AdminVerificationPortal() {
     mutationFn: async (path: string) => {
       const { data, error } = await supabase.storage.from("identity-documents").createSignedUrl(path, 60);
       if (error || !data?.signedUrl) throw new Error("Bukti hubungan keluarga tidak tersedia.");
+      if (selected) {
+        const { error: logError } = await rpcClient.rpc("log_sensitive_data_access", {
+          _target_user_id: selected.verification.user_id,
+          _access_type: "view_guardian_document",
+          _resource_path: path,
+          _access_reason: "Verifikasi bukti perwalian dan KK/Akta wali",
+          _metadata: { source: "guardian_review", expires_seconds: 60 },
+        });
+        if (logError) throw logError;
+      }
       return data.signedUrl;
     },
     onSuccess: setGuardianProofUrl,
@@ -392,6 +424,17 @@ function AdminVerificationPortal() {
       toast.error("Tautan dokumen sementara tidak tersedia.");
       return;
     }
+    const { error: logError } = await rpcClient.rpc("log_sensitive_data_access", {
+      _target_user_id: row.user_id,
+      _access_type: "investigate_duplicate",
+      _resource_path: row.document_file_path,
+      _access_reason: "Investigasi duplikasi dokumen identitas",
+      _metadata: { verification_id: row.id, expires_seconds: 60 },
+    });
+    if (logError) {
+      toast.error("Tautan terbuka tetapi log PDP gagal disimpan.");
+      return;
+    }
     setInvestigationSignedUrls((current) => ({ ...current, [row.id]: data.signedUrl }));
   }
 
@@ -443,9 +486,16 @@ function AdminVerificationPortal() {
           <Button type="button" size="sm" variant={workspaceTab === "sanctions" ? "default" : "outline"} role="tab" aria-selected={workspaceTab === "sanctions"} onClick={() => setWorkspaceTab("sanctions")}>
             Kelola Status &amp; Sanksi Football ID
           </Button>
+          {canProcessNameCorrections ? (
+            <Button type="button" size="sm" variant={workspaceTab === "corrections" ? "default" : "outline"} role="tab" aria-selected={workspaceTab === "corrections"} onClick={() => setWorkspaceTab("corrections")}>
+              Koreksi Nama
+            </Button>
+          ) : null}
         </div>
 
-        {workspaceTab === "sanctions" ? (
+        {workspaceTab === "corrections" ? (
+          <NameCorrectionReviewPanel queryClient={queryClient} roles={identity.roles} />
+        ) : workspaceTab === "sanctions" ? (
           <FootballIdSanctionsPanel
             userId={identity.userId}
             roles={identity.roles}
@@ -810,7 +860,7 @@ function AdminVerificationPortal() {
                 {conflictRows.length > 1 ? (
                   <div className="space-y-2">
                     <Label htmlFor="conflict-account">Pilih akun lama yang akan dibandingkan</Label>
-                    <Select value={selectedConflictId ?? conflictRows[0]?.id} onValueChange={setSelectedConflictId}>
+                    <Select value={selectedConflictId ?? conflictRows[0]?.id ?? ""} onValueChange={setSelectedConflictId}>
                       <SelectTrigger id="conflict-account" className="min-h-11 w-full"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {conflictRows.map((row) => <SelectItem key={row.id} value={row.id}>{row.full_name} · {row.city_id}</SelectItem>)}
@@ -873,6 +923,130 @@ function AdminVerificationPortal() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+function NameCorrectionReviewPanel({
+  queryClient,
+  roles,
+}: {
+  queryClient: ReturnType<typeof useQueryClient>;
+  roles: readonly string[];
+}) {
+  const [documentUrls, setDocumentUrls] = useState<Record<string, string>>({});
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [notes, setNotes] = useState("");
+
+  const corrections = useQuery({
+    queryKey: ["name-corrections-admin", roles.join(",")],
+    queryFn: async (): Promise<NameCorrectionRow[]> => {
+      const { data, error } = await rpcClient
+        .from("name_correction_requests")
+        .select("id,user_id,current_name,requested_name,reason,legal_document_file_path,status,created_at")
+        .in("status", ["pending", "under_review"])
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as NameCorrectionRow[];
+    },
+  });
+
+  const documentMutation = useMutation({
+    mutationFn: async (row: NameCorrectionRow) => {
+      const { data, error } = await supabase.storage
+        .from("identity-documents")
+        .createSignedUrl(row.legal_document_file_path, 60);
+      if (error || !data?.signedUrl) throw new Error("Dokumen hukum tidak tersedia.");
+      const { error: logError } = await rpcClient.rpc("log_sensitive_data_access", {
+        _target_user_id: row.user_id,
+        _access_type: "audit_review",
+        _resource_path: row.legal_document_file_path,
+        _access_reason: "Verifikasi Bukti Koreksi Nama Hukum",
+        _metadata: { request_id: row.id, expires_seconds: 60 },
+      });
+      if (logError) throw logError;
+      return { id: row.id, url: data.signedUrl };
+    },
+    onSuccess: ({ id, url }) => setDocumentUrls((current) => ({ ...current, [id]: url })),
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Dokumen hukum gagal dibuka."),
+  });
+
+  const reviewMutation = useMutation({
+    mutationFn: async ({ row, decision }: { row: NameCorrectionRow; decision: "approved" | "rejected" }) => {
+      if (decision === "rejected" && rejectionReason.trim().length < 10) {
+        throw new Error("Alasan penolakan koreksi nama minimal 10 karakter.");
+      }
+      const { error } = await rpcClient.rpc("review_name_correction_request", {
+        _request_id: row.id,
+        _decision: decision,
+        _notes: notes.trim() || null,
+        _rejection_reason: decision === "rejected" ? rejectionReason.trim() : null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Keputusan koreksi nama tersimpan.");
+      setRejectingId(null);
+      setRejectionReason("");
+      setNotes("");
+      void queryClient.invalidateQueries({ queryKey: ["name-corrections-admin"] });
+      corrections.refetch();
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Keputusan koreksi nama gagal disimpan."),
+  });
+
+  return (
+    <div className="space-y-3">
+      {corrections.isPending ? (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" aria-hidden /> Memuat antrean koreksi nama...</p>
+      ) : corrections.isError ? (
+        <Alert variant="destructive"><CircleAlert className="size-4" aria-hidden /><AlertTitle>Antrean belum dapat dimuat</AlertTitle><AlertDescription>{corrections.error.message}</AlertDescription></Alert>
+      ) : corrections.data?.length === 0 ? (
+        <div className="rounded-lg border border-dashed px-5 py-10 text-center text-sm text-muted-foreground">Tidak ada permohonan koreksi nama aktif.</div>
+      ) : corrections.data?.map((row) => (
+        <section key={row.id} className="space-y-4 rounded-lg border bg-card p-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><p className="text-xs text-muted-foreground">Nama Lama</p><p className="font-semibold">{row.current_name}</p></div>
+            <div><p className="text-xs text-muted-foreground">Nama Baru</p><p className="font-bold text-primary">{row.requested_name}</p></div>
+          </div>
+          <Detail label="Alasan perubahan" value={row.reason} />
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" variant="outline" disabled={documentMutation.isPending} onClick={() => documentMutation.mutate(row)}>
+              <Eye className="size-4" aria-hidden /> Lihat Dokumen Hukum
+            </Button>
+            {documentUrls[row.id] ? (
+              row.legal_document_file_path.toLowerCase().endsWith(".pdf") ? (
+                <iframe title="Pratinjau dokumen koreksi nama" src={documentUrls[row.id]} sandbox="allow-scripts allow-same-origin" className="h-[45dvh] w-full rounded-md border" />
+              ) : (
+                <img src={documentUrls[row.id]} alt="Pratinjau dokumen koreksi nama" className="max-h-[45dvh] w-full rounded-md border object-contain" />
+              )
+            ) : null}
+          </div>
+          {rejectingId === row.id ? (
+            <div className="space-y-2">
+              <Label htmlFor={`correction-rejection-${row.id}`}>Alasan penolakan</Label>
+              <Textarea id={`correction-rejection-${row.id}`} value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} maxLength={500} />
+            </div>
+          ) : null}
+          <div className="space-y-2">
+            <Label htmlFor={`correction-notes-${row.id}`}>Catatan peninjau</Label>
+            <Textarea id={`correction-notes-${row.id}`} value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={1000} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" disabled={reviewMutation.isPending} onClick={() => reviewMutation.mutate({ row, decision: "approved" })}>
+              Setujui Koreksi Nama
+            </Button>
+            {rejectingId === row.id ? (
+              <Button type="button" size="sm" variant="destructive" disabled={reviewMutation.isPending || rejectionReason.trim().length < 10} onClick={() => reviewMutation.mutate({ row, decision: "rejected" })}>
+                Kirim Penolakan
+              </Button>
+            ) : (
+              <Button type="button" size="sm" variant="destructive" onClick={() => setRejectingId(row.id)}>Tolak Permohonan</Button>
+            )}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

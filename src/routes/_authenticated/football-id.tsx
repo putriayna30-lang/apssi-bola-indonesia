@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Building2, Copy, LoaderCircle, Printer, RefreshCw } from "lucide-react";
+import { Building2, Copy, Download, LoaderCircle, Printer, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { myIdentityQuery } from "@/lib/me";
 import { orgKindLabel } from "@/lib/labels";
 import { buildVerificationUrl, type DynamicQrPayload } from "@/lib/digital-card";
+import { downloadKtaPdf } from "@/lib/kta-pdf-export";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
@@ -53,6 +54,7 @@ function MyId() {
   const { data } = useSuspenseQuery(myIdentityQuery);
   const fid = data.footballId;
   const [printOpen, setPrintOpen] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const tokenQuery = useQuery({
     ...dynamicQrTokenQuery(data.userId),
     enabled: Boolean(fid),
@@ -68,6 +70,36 @@ function MyId() {
   const organizationNames = data.memberships
     .filter((membership) => membership.status === "active" && membership.organizations?.name)
     .map((membership) => membership.organizations!.name);
+
+  async function exportPdf() {
+    if (!fid) return;
+    setExportingPdf(true);
+    try {
+      await downloadKtaPdf({
+        fullName: data.profile?.full_name || "Lengkapi nama Anda",
+        code: fid.code,
+        status: cardStatus,
+        issuedAt: fid.issued_at,
+        verifiedAt: data.identityVerification?.verified_at ?? null,
+        organizationNames,
+        staticVerificationUrl,
+        avatarUrl: data.profile?.avatar_url ?? null,
+      });
+      const { error } = await rpcClient.rpc("log_sensitive_data_access", {
+        _target_user_id: data.userId,
+        _access_type: "export_card_pdf",
+        _resource_path: `football-id/${fid.code}`,
+        _access_reason: "Unduh PDF KTA resmi",
+        _metadata: { format: "CR80", dpi: 300, pages: 2 },
+      });
+      if (error) throw error;
+      toast.success("PDF KTA 300 DPI berhasil diunduh.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "PDF KTA gagal dibuat.");
+    } finally {
+      setExportingPdf(false);
+    }
+  }
 
   async function copyVerificationLink() {
     if (!fid) return;
@@ -142,7 +174,11 @@ function MyId() {
                 />
                 <DialogFooter>
                   <Button type="button" variant="outline" onClick={() => setPrintOpen(false)}>Tutup</Button>
-                  <Button type="button" className="gap-2" onClick={() => window.print()}><Printer className="size-4" aria-hidden /> Cetak / Simpan PDF</Button>
+                  <Button type="button" variant="outline" className="gap-2" disabled={exportingPdf} onClick={() => void exportPdf()}>
+                    {exportingPdf ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" aria-hidden />}
+                    {exportingPdf ? "Menyiapkan PDF…" : "Unduh PDF KTA Resmi (300 DPI)"}
+                  </Button>
+                  <Button type="button" className="gap-2" onClick={() => window.print()}><Printer className="size-4" aria-hidden /> Cetak Browser</Button>
                 </DialogFooter>
               </DialogContent>
             </Dialog>

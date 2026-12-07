@@ -1,18 +1,24 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { LockKeyhole, LogOut } from "lucide-react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { myIdentityQuery } from "@/lib/me";
 import { REGENCIES } from "@/lib/labels";
 import { isReviewAdmin } from "@/lib/admin-review";
 import { isIdentityProfileLocked, profileNameChangeError } from "@/lib/identity-verification";
+import { legalCorrectionExtension, nameCorrectionNameError, nameCorrectionReasonError, validateLegalCorrectionFile } from "@/lib/name-correction";
+
+const rpcClient = supabase as unknown as SupabaseClient;
 
 export const Route = createFileRoute("/_authenticated/profil")({
   loader: ({ context }) => context.queryClient.ensureQueryData(myIdentityQuery),
@@ -36,9 +42,81 @@ function Profile() {
   const [fullName, setFullName] = useState(data.profile?.full_name ?? "");
   const [phone, setPhone] = useState(data.profile?.phone ?? "");
   const [regency, setRegency] = useState(data.profile?.regency ?? "");
+  const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [requestedName, setRequestedName] = useState("");
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [legalFile, setLegalFile] = useState<File | null>(null);
   const identityLocked = isIdentityProfileLocked({
     verificationStatus: data.identityVerification?.status,
     footballIdStatus: data.footballId?.status,
+  });
+
+  const activeCorrection = useQuery({
+    queryKey: ["name-correction-active", data.userId],
+    enabled: identityLocked,
+    queryFn: async () => {
+      const { data: request, error } = await rpcClient
+        .from("name_correction_requests")
+        .select("id,requested_name,status,created_at")
+        .eq("user_id", data.userId)
+        .in("status", ["pending", "under_review"])
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return request as { id: string; requested_name: string; status: string; created_at: string } | null;
+    },
+  });
+
+  const correctionMutation = useMutation({
+    mutationFn: async () => {
+      const nameError = nameCorrectionNameError(requestedName, data.profile?.full_name ?? "");
+      if (nameError) throw new Error(nameError);
+      const reasonError = nameCorrectionReasonError(correctionReason);
+      if (reasonError) throw new Error(reasonError);
+      const fileError = validateLegalCorrectionFile(legalFile);
+      if (fileError) throw new Error(fileError);
+
+      const extension = legalCorrectionExtension(legalFile!);
+      const path = `legal-corrections/${data.userId}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage.from("identity-documents").upload(path, legalFile!, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: legalFile!.type,
+      });
+      if (uploadError) throw new Error("Gagal mengunggah berkas bukti hukum.");
+
+      const { error } = await rpcClient.rpc("submit_name_correction_request", {
+        _requested_name: requestedName.trim(),
+        _reason: correctionReason.trim(),
+        _legal_document_path: path,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Permohonan koreksi nama dikirim.");
+      setCorrectionOpen(false);
+      setRequestedName("");
+      setCorrectionReason("");
+      setLegalFile(null);
+      void qc.invalidateQueries({ queryKey: ["name-correction-active", data.userId] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Permohonan koreksi nama gagal dikirim."),
+  });
+
+  const cancelCorrection = useMutation({
+    mutationFn: async (requestId: string) => {
+      const { error } = await rpcClient
+        .from("name_correction_requests")
+        .update({ status: "cancelled", updated_at: new Date().toISOString() })
+        .eq("id", requestId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Pengajuan koreksi nama dibatalkan.");
+      void qc.invalidateQueries({ queryKey: ["name-correction-active", data.userId] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Pengajuan belum dapat dibatalkan."),
   });
 
   const save = useMutation({
@@ -93,9 +171,20 @@ function Profile() {
           </div>
           <Input id="full_name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="h-12 bg-card" maxLength={100} readOnly={identityLocked} />
           {identityLocked ? (
-            <p className="text-xs text-muted-foreground">
-              Nama lengkap telah dikunci sesuai dokumen resmi. Untuk perubahan nama hukum, hubungi sekretariat PSSI/APSSI.
-            </p>
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">Nama lengkap telah dikunci sesuai dokumen resmi.</p>
+              <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={() => setCorrectionOpen(true)}>
+                Ajukan Koreksi Nama Resmi
+              </Button>
+              {activeCorrection.data ? (
+                <div className="rounded-lg border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-950">
+                  <p>Permohonan koreksi nama menjadi "{activeCorrection.data.requested_name}" sedang ditinjau oleh Admin Provinsi.</p>
+                  <Button type="button" variant="outline" size="sm" className="mt-2" disabled={cancelCorrection.isPending} onClick={() => cancelCorrection.mutate(activeCorrection.data!.id)}>
+                    {cancelCorrection.isPending ? "Membatalkan…" : "Batalkan Pengajuan"}
+                  </Button>
+                </div>
+              ) : null}
+            </div>
           ) : null}
         </div>
         <div className="space-y-1.5">
@@ -133,6 +222,38 @@ function Profile() {
           <LogOut className="size-4" aria-hidden /> Keluar
         </Button>
       </div>
+
+      <Dialog open={correctionOpen} onOpenChange={setCorrectionOpen}>
+        <DialogContent className="max-h-[92dvh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Ajukan Koreksi Nama Resmi</DialogTitle>
+            <DialogDescription>Unggah dokumen hukum yang sah untuk ditinjau Admin Provinsi.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="requested_name">Nama Lengkap Baru</Label>
+              <Input id="requested_name" value={requestedName} onChange={(event) => setRequestedName(event.target.value)} maxLength={100} className="h-12" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="correction_reason">Alasan Hukum Perubahan Nama</Label>
+              <Textarea id="correction_reason" value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} maxLength={1000} className="min-h-28" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="legal_document">Berkas Bukti Hukum</Label>
+              <Input id="legal_document" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setLegalFile(event.target.files?.[0] ?? null)} className="h-12" />
+            </div>
+            <p className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
+              Perubahan nama hanya dapat disetujui berdasarkan dokumen hukum resmi yang sah.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setCorrectionOpen(false)}>Batal</Button>
+            <Button type="button" disabled={correctionMutation.isPending} onClick={() => correctionMutation.mutate()}>
+              {correctionMutation.isPending ? "Mengirim…" : "Kirim Permohonan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
