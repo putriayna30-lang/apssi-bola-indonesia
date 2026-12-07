@@ -1,8 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { LockKeyhole, LogOut } from "lucide-react";
+import { LockKeyhole, LogOut, ShieldCheck } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/AppShell";
@@ -12,11 +12,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { myIdentityQuery } from "@/lib/me";
 import { REGENCIES } from "@/lib/labels";
 import { isReviewAdmin } from "@/lib/admin-review";
 import { isIdentityProfileLocked, profileNameChangeError } from "@/lib/identity-verification";
 import { legalCorrectionExtension, nameCorrectionNameError, nameCorrectionReasonError, validateLegalCorrectionFile } from "@/lib/name-correction";
+import { normalizeIndonesianPhone, validateIndonesianPhone, validateOtpCode } from "@/lib/contact-verification";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
@@ -46,6 +48,20 @@ function Profile() {
   const [requestedName, setRequestedName] = useState("");
   const [correctionReason, setCorrectionReason] = useState("");
   const [legalFile, setLegalFile] = useState<File | null>(null);
+  const [otpOpen, setOtpOpen] = useState(false);
+  const [otpStep, setOtpStep] = useState<"phone" | "code">("phone");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpCountdown, setOtpCountdown] = useState(0);
+  const [pilotOtpCode, setPilotOtpCode] = useState("");
+  const [pdpOpen, setPdpOpen] = useState(false);
+  useEffect(() => {
+    if (otpCountdown <= 0) return;
+    const timer = window.setInterval(() => {
+      setOtpCountdown((current) => Math.max(0, current - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [otpCountdown]);
+
   const identityLocked = isIdentityProfileLocked({
     verificationStatus: data.identityVerification?.status,
     footballIdStatus: data.footballId?.status,
@@ -104,6 +120,65 @@ function Profile() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Permohonan koreksi nama gagal dikirim."),
   });
 
+  const accessLogs = useQuery({
+    queryKey: ["my-data-access-logs", data.userId],
+    enabled: pdpOpen,
+    queryFn: async () => {
+      const { data: rows, error } = await rpcClient.rpc("get_my_data_access_logs");
+      if (error) throw error;
+      return (rows ?? []) as Array<{ accessor_name: string; accessor_role: string; access_type: string; resource_path: string | null; access_reason: string; metadata: Record<string, unknown>; accessed_at: string }>;
+    },
+  });
+
+  const consents = useQuery({
+    queryKey: ["my-consents", data.userId],
+    queryFn: async () => {
+      const { data: rows, error } = await rpcClient
+        .from("consents")
+        .select("id,consent_type,status,terms_version,granted_at,revoked_at")
+        .eq("user_id", data.userId)
+        .order("granted_at", { ascending: false });
+      if (error) throw error;
+      return rows ?? [];
+    },
+  });
+
+  const requestOtp = useMutation({
+    mutationFn: async () => {
+      const normalized = normalizeIndonesianPhone(phone);
+      const validationError = validateIndonesianPhone(normalized);
+      if (validationError) throw new Error(validationError);
+      const { data, error } = await rpcClient.rpc("request_phone_verification_otp", { _phone: normalized });
+      if (error) throw error;
+      const payload = data as unknown as { pilot_code?: string } | null;
+      setPilotOtpCode(payload?.pilot_code ?? "");
+      setOtpStep("code");
+      setOtpCountdown(60);
+      return Boolean(payload?.pilot_code);
+    },
+    onSuccess: (pilot) => toast.success(pilot ? "Kode OTP pilot tersedia pada dialog." : "Kode OTP dikirim."),
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Kode OTP gagal dikirim."),
+  });
+
+  const verifyOtp = useMutation({
+    mutationFn: async () => {
+      const validationError = validateOtpCode(otpCode);
+      if (validationError) throw new Error(validationError);
+      const normalized = normalizeIndonesianPhone(phone);
+      const { error } = await rpcClient.rpc("verify_phone_verification_otp", { _phone: normalized, _code: otpCode });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Nomor telepon berhasil diverifikasi.");
+      setOtpOpen(false);
+      setOtpStep("phone");
+      setOtpCode("");
+      setPilotOtpCode("");
+      void qc.invalidateQueries({ queryKey: ["me"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Verifikasi OTP gagal."),
+  });
+
   const cancelCorrection = useMutation({
     mutationFn: async (requestId: string) => {
       const { error } = await rpcClient
@@ -129,10 +204,22 @@ function Profile() {
         locked: identityLocked,
       });
       if (nameError) throw new Error(nameError);
-      if (phone && !/^(\+62|0)8[0-9]{7,12}$/.test(phone.trim())) throw new Error("Format nomor HP tidak valid.");
+      let normalizedPhone: string | null = null;
+      if (phone.trim()) {
+        normalizedPhone = normalizeIndonesianPhone(phone);
+        const phoneError = validateIndonesianPhone(normalizedPhone);
+        if (phoneError) throw new Error(phoneError);
+      }
       const { error } = await supabase
         .from("profiles")
-        .update({ full_name: name, phone: phone.trim() || null, regency: regency || null, updated_at: new Date().toISOString() })
+        .update({
+          full_name: name,
+          phone: normalizedPhone,
+          phone_verified: normalizedPhone === normalizeIndonesianPhone(data.profile?.phone ?? "") && Boolean(data.profile?.phone_verified),
+          phone_verified_at: normalizedPhone === normalizeIndonesianPhone(data.profile?.phone ?? "") ? data.profile?.phone_verified_at ?? null : null,
+          regency: regency || null,
+          updated_at: new Date().toISOString(),
+        })
         .eq("id", data.userId);
       if (error) throw new Error("Gagal menyimpan profil.");
     },
@@ -188,8 +275,20 @@ function Profile() {
           ) : null}
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="phone">Nomor HP</Label>
-          <Input id="phone" inputMode="tel" placeholder="08xxxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} className="h-12 bg-card" />
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="phone">Nomor HP</Label>
+            {data.profile?.phone_verified ? (
+              <span className="inline-flex items-center rounded-sm bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-800">✓ Nomor Terverifikasi</span>
+            ) : (
+              <span className="inline-flex items-center rounded-sm bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Belum Terverifikasi</span>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Input id="phone" inputMode="tel" placeholder="08xxxxxxxxxx" value={phone} onChange={(e) => setPhone(e.target.value)} className="h-12 flex-1 bg-card" />
+            <Button type="button" variant="outline" className="h-12 px-3" onClick={() => { setOtpStep("phone"); setOtpCode(""); setOtpOpen(true); }}>
+              Verifikasi Sekarang
+            </Button>
+          </div>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="regency">Kabupaten/Kota</Label>
@@ -214,7 +313,31 @@ function Profile() {
             Portal Admin &amp; Verifikasi ID <span aria-hidden className="text-primary">→</span>
           </Link>
         ) : null}
-        <h2 className="text-sm font-bold">Peran</h2>
+        <button type="button" className="mt-3 flex min-h-12 w-full items-center justify-between rounded-xl border bg-card px-4 text-left" onClick={() => setPdpOpen(true)}>
+          <span className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4 text-emerald-700" aria-hidden /> Transparansi Data Pribadi (UU PDP No. 27/2022)</span>
+          <span aria-hidden className="text-primary">→</span>
+        </button>
+        <section className="mt-5 space-y-2" aria-label="Riwayat persetujuan pemrosesan data">
+          <h2 className="text-sm font-bold">Persetujuan Pemrosesan Data</h2>
+          {consents.isPending ? (
+            <p className="text-sm text-muted-foreground">Memuat riwayat persetujuan...</p>
+          ) : consents.data?.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Belum ada rekam persetujuan.</p>
+          ) : consents.data?.map((consent) => (
+            <div key={consent.id} className="rounded-lg border bg-card p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold">{consent.consent_type === "data_processing" ? "Persetujuan Pemrosesan Identitas & Dokumen" : consent.consent_type}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Versi {consent.terms_version} · {new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(new Date(consent.granted_at))}</p>
+                </div>
+                <span className={`rounded-sm px-2 py-1 text-xs font-semibold ${consent.status === "granted" ? "bg-emerald-100 text-emerald-800" : "bg-muted text-muted-foreground"}`}>
+                  {consent.status === "granted" ? "Aktif" : consent.status}
+                </span>
+              </div>
+            </div>
+          ))}
+        </section>
+        <h2 className="mt-5 text-sm font-bold">Peran</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {data.roles.length ? data.roles.join(", ") : "Belum ada peran. Peran diberikan melalui persetujuan organisasi."}
         </p>
@@ -222,6 +345,89 @@ function Profile() {
           <LogOut className="size-4" aria-hidden /> Keluar
         </Button>
       </div>
+
+      <Dialog open={otpOpen} onOpenChange={setOtpOpen}>
+        <DialogContent className="max-h-[92dvh] max-w-md">
+          <DialogHeader>
+            <DialogTitle>Verifikasi Nomor Telepon</DialogTitle>
+            <DialogDescription>Kode OTP digunakan untuk memastikan kepemilikan nomor WhatsApp/telepon.</DialogDescription>
+          </DialogHeader>
+          {otpStep === "phone" ? (
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="otp_phone">Nomor WhatsApp/Telepon</Label>
+                <Input id="otp_phone" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} className="h-12" />
+              </div>
+              <Button type="button" className="h-12 w-full" disabled={requestOtp.isPending} onClick={() => requestOtp.mutate()}>
+                {requestOtp.isPending ? "Mengirim…" : "Kirim Kode"}
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {pilotOtpCode ? (
+                <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-center text-sm font-semibold text-amber-950">
+                  Kode pilot: <span className="font-mono text-lg tracking-widest">{pilotOtpCode}</span>
+                </p>
+              ) : null}
+              <div className="space-y-2">
+                <Label>Masukkan 6 digit OTP</Label>
+                <InputOTP maxLength={6} value={otpCode} onChange={setOtpCode}>
+                  <InputOTPGroup>
+                    {[0, 1, 2, 3, 4, 5].map((index) => <InputOTPSlot key={index} index={index} />)}
+                  </InputOTPGroup>
+                </InputOTP>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <Button type="button" variant="outline" disabled={otpCountdown > 0 || requestOtp.isPending} onClick={() => requestOtp.mutate()}>
+                  {otpCountdown > 0 ? `Kirim ulang ${otpCountdown}s` : "Kirim ulang"}
+                </Button>
+                <Button type="button" disabled={verifyOtp.isPending || otpCode.length !== 6} onClick={() => verifyOtp.mutate()}>
+                  {verifyOtp.isPending ? "Memverifikasi…" : "Verifikasi Nomor"}
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={pdpOpen} onOpenChange={setPdpOpen}>
+        <DialogContent className="max-h-[92dvh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Transparansi Akses Data Pribadi</DialogTitle>
+            <DialogDescription>Riwayat 50 akses dokumen sensitif terbaru terhadap akun Anda.</DialogDescription>
+          </DialogHeader>
+          <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950">
+            Anda berhak atas transparansi pemrosesan dan riwayat akses seluruh data pribadi Anda.
+          </p>
+          {accessLogs.isPending ? (
+            <p className="text-sm text-muted-foreground">Memuat riwayat akses...</p>
+          ) : accessLogs.isError ? (
+            <p className="text-sm text-destructive">Riwayat akses belum dapat dimuat.</p>
+          ) : accessLogs.data?.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">Belum ada riwayat akses dokumen sensitif.</p>
+          ) : (
+            <ol className="space-y-3">
+              {accessLogs.data?.map((log, index) => {
+                const accessLabel: Record<string, string> = {
+                  view_identity_document: "Pemeriksaan Dokumen KTP/Identitas",
+                  view_guardian_document: "Pemeriksaan Berkas Wali/KK/Akta",
+                  export_card_pdf: "Ekspor PDF KTA",
+                  investigate_duplicate: "Investigasi Duplikat Identitas",
+                  audit_review: "Tinjauan Audit",
+                };
+                return (
+                  <li key={`${log.accessed_at}-${index}`} className="rounded-lg border p-4">
+                    <p className="text-xs text-muted-foreground">{new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "medium" }).format(new Date(log.accessed_at))}</p>
+                    <p className="mt-1 text-sm font-semibold">{log.accessor_name} · {log.accessor_role}</p>
+                    <p className="mt-2 text-sm">{accessLabel[log.access_type] ?? log.access_type}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">Alasan: {log.access_reason}</p>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={correctionOpen} onOpenChange={setCorrectionOpen}>
         <DialogContent className="max-h-[92dvh] max-w-lg overflow-y-auto">
