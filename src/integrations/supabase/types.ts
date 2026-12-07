@@ -14,16 +14,221 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      football_ids: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          issued_at: string | null
+          status: Database["public"]["Enums"]["football_id_status"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          issued_at?: string | null
+          status?: Database["public"]["Enums"]["football_id_status"]
+          user_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          issued_at?: string | null
+          status?: Database["public"]["Enums"]["football_id_status"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "football_ids_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organization_memberships: {
+        Row: {
+          created_at: string
+          id: string
+          organization_id: string
+          position: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          organization_id: string
+          position?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          organization_id?: string
+          position?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_memberships_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organization_memberships_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizations: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_public: boolean
+          kind: Database["public"]["Enums"]["organization_kind"]
+          name: string
+          regency: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_public?: boolean
+          kind: Database["public"]["Enums"]["organization_kind"]
+          name: string
+          regency?: string | null
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_public?: boolean
+          kind?: Database["public"]["Enums"]["organization_kind"]
+          name?: string
+          regency?: string | null
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          full_name: string
+          id: string
+          phone: string | null
+          regency: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string
+          id: string
+          phone?: string | null
+          regency?: string | null
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string
+          id?: string
+          phone?: string | null
+          regency?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      verify_football_id: {
+        Args: { _code: string }
+        Returns: {
+          code: string
+          display_name: string
+          issued_at: string
+          status: Database["public"]["Enums"]["football_id_status"]
+        }[]
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role:
+        | "platform_super_admin"
+        | "platform_security_admin"
+        | "platform_support_operator"
+        | "pssi_provincial_admin"
+        | "pssi_regional_admin"
+        | "apssi_provincial_admin"
+        | "apssi_regional_admin"
+        | "organization_admin"
+        | "club_manager"
+        | "academy_manager"
+        | "eo_manager"
+        | "coach"
+        | "referee"
+        | "parent_guardian"
+        | "player"
+        | "scout"
+        | "finance_officer"
+        | "auditor_readonly"
+      football_id_status: "pending" | "active" | "suspended" | "revoked"
+      organization_kind:
+        | "pssi"
+        | "apssi"
+        | "ssb"
+        | "club"
+        | "academy"
+        | "eo"
+        | "venue"
+        | "partner"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +355,38 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: [
+        "platform_super_admin",
+        "platform_security_admin",
+        "platform_support_operator",
+        "pssi_provincial_admin",
+        "pssi_regional_admin",
+        "apssi_provincial_admin",
+        "apssi_regional_admin",
+        "organization_admin",
+        "club_manager",
+        "academy_manager",
+        "eo_manager",
+        "coach",
+        "referee",
+        "parent_guardian",
+        "player",
+        "scout",
+        "finance_officer",
+        "auditor_readonly",
+      ],
+      football_id_status: ["pending", "active", "suspended", "revoked"],
+      organization_kind: [
+        "pssi",
+        "apssi",
+        "ssb",
+        "club",
+        "academy",
+        "eo",
+        "venue",
+        "partner",
+      ],
+    },
   },
 } as const
