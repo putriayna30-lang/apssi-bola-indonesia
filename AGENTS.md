@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Mobile-first shell: `src/components/AppShell.tsx` (max-w-md, bottom tab nav) wraps every route from `__root.tsx`. Why: baseline requires mobile-first PWA.
+- PWA is manifest-only (`public/manifest.webmanifest`), no service worker. Why: installability without breaking previews; add offline only on request.
+- Signed-in pages live under `src/routes/_authenticated/` (ssr:false) and query Cloud directly via RLS; shared identity query in `src/lib/me.ts`. Why: session lives in browser storage.
+- Public Football ID verification goes only through the `verify_football_id` SECURITY DEFINER function returning minimum fields. Why: no personal data on public endpoints.
+- Football IDs and profiles are created by the `handle_new_user` trigger on signup; status changes to active only via authorized admins (not yet built).
