@@ -183,3 +183,165 @@
 @utility bg-hero {
   background-image: var(--gradient-hero);
 }
+
+.digital-card-perspective {
+  perspective: 1000px;
+}
+
+.digital-card-flipper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.586 / 1;
+  transform-style: preserve-3d;
+  transition: transform 720ms cubic-bezier(0.2, 0.72, 0.2, 1);
+}
+
+.digital-card-flipper.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.digital-card-face-screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid oklch(0.83 0.13 83 / 0.72);
+  border-radius: 0.85rem;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.digital-card-face-screen[aria-label="Bagian keamanan dan kode verifikasi"] {
+  transform: rotateY(180deg);
+}
+
+.digital-card-preview-face {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.586 / 1;
+  overflow: hidden;
+  border: 1px solid oklch(0.83 0.13 83 / 0.72);
+  border-radius: 0.65rem;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.digital-card-active {
+  background: linear-gradient(138deg, oklch(0.2 0.07 257), oklch(0.28 0.095 251) 58%, oklch(0.34 0.095 80));
+}
+
+.digital-card-pending {
+  background: linear-gradient(138deg, oklch(0.31 0.065 75), oklch(0.39 0.085 74) 58%, oklch(0.27 0.06 62));
+}
+
+.digital-card-inactive {
+  background: linear-gradient(138deg, oklch(0.28 0.018 258), oklch(0.34 0.025 260) 58%, oklch(0.26 0.075 25));
+  filter: saturate(0.76);
+}
+
+.digital-card-guilloche {
+  position: absolute;
+  inset: 0;
+  opacity: 0.46;
+  background-image:
+    repeating-radial-gradient(ellipse at 18% 72%, transparent 0 7px, oklch(0.83 0.13 83 / 0.32) 7.5px 8px, transparent 8.5px 14px),
+    repeating-radial-gradient(ellipse at 84% 18%, transparent 0 10px, oklch(0.8 0.12 205 / 0.2) 10.5px 11px, transparent 11.5px 19px);
+  mask-image: linear-gradient(115deg, black, transparent 78%);
+  pointer-events: none;
+}
+
+.digital-card-live-qr::before {
+  position: absolute;
+  inset: -5px;
+  border: 2px solid oklch(0.83 0.13 83 / 0.84);
+  border-radius: 0.8rem;
+  content: "";
+  animation: digital-card-pulse 2.4s ease-out infinite;
+  pointer-events: none;
+}
+
+.digital-card-live-scan {
+  position: absolute;
+  inset-inline: 8px;
+  top: 10px;
+  height: 2px;
+  background: oklch(0.62 0.19 151 / 0.9);
+  box-shadow: 0 0 9px 3px oklch(0.62 0.19 151 / 0.38);
+  animation: digital-card-scan 2.8s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes digital-card-pulse {
+  0% { opacity: 0.82; transform: scale(0.98); }
+  75%, 100% { opacity: 0; transform: scale(1.09); }
+}
+
+@keyframes digital-card-scan {
+  0% { transform: translateY(0); opacity: 0.2; }
+  12%, 82% { opacity: 0.95; }
+  100% { transform: translateY(164px); opacity: 0.15; }
+}
+
+#football-id-print-sheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: 180mm 60mm;
+    margin: 0;
+  }
+
+  html,
+  body {
+    width: 180mm;
+    height: 60mm;
+    margin: 0 !important;
+    background: oklch(1 0 0) !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #football-id-print-sheet,
+  #football-id-print-sheet * {
+    visibility: visible !important;
+  }
+
+  #football-id-print-sheet {
+    position: fixed;
+    inset: 3mm 2mm;
+    display: flex !important;
+    width: 176mm;
+    height: 54mm;
+    gap: 4.8mm;
+  }
+
+  .football-card-print-face {
+    position: relative;
+    display: block;
+    flex: 0 0 85.6mm;
+    width: 85.6mm;
+    height: 54mm;
+    overflow: hidden;
+    border: 0.25mm solid oklch(0.78 0.12 82);
+    border-radius: 2mm;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  .football-card-print-face .digital-card-guilloche {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .digital-card-flipper,
+  .digital-card-live-qr::before,
+  .digital-card-live-scan {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

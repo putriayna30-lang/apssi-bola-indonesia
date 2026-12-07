@@ -12,6 +12,31 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       audit_logs: {
@@ -54,13 +79,79 @@ export type Database = {
         }
         Relationships: []
       }
+      consents: {
+        Row: {
+          consent_metadata: NonNullable<Json>
+          consent_type: string
+          created_at: string
+          given_by: string
+          granted_at: string
+          id: string
+          ip_address: string | null
+          relationship: string
+          revoked_at: string | null
+          status: string
+          terms_version: string
+          user_agent: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          consent_metadata?: NonNullable<Json>
+          consent_type: string
+          created_at?: string
+          given_by: string
+          granted_at?: string
+          id?: string
+          ip_address?: string | null
+          relationship: string
+          revoked_at?: string | null
+          status?: string
+          terms_version?: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          consent_metadata?: NonNullable<Json>
+          consent_type?: string
+          created_at?: string
+          given_by?: string
+          granted_at?: string
+          id?: string
+          ip_address?: string | null
+          relationship?: string
+          revoked_at?: string | null
+          status?: string
+          terms_version?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consents_given_by_fkey"
+            columns: ["given_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consents_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       football_ids: {
         Row: {
           code: string
           created_at: string
           id: string
           issued_at: string | null
+          qr_security_salt: string
           status: Database["public"]["Enums"]["football_id_status"]
+          updated_at: string
           user_id: string
         }
         ComputedFields: never
@@ -69,7 +160,9 @@ export type Database = {
           created_at?: string
           id?: string
           issued_at?: string | null
+          qr_security_salt?: string
           status?: Database["public"]["Enums"]["football_id_status"]
+          updated_at?: string
           user_id: string
         }
         Update: {
@@ -77,7 +170,9 @@ export type Database = {
           created_at?: string
           id?: string
           issued_at?: string | null
+          qr_security_salt?: string
           status?: Database["public"]["Enums"]["football_id_status"]
+          updated_at?: string
           user_id?: string
         }
         Relationships: [
@@ -278,6 +373,86 @@ export type Database = {
         }
         Relationships: []
       }
+      player_guardians: {
+        Row: {
+          created_at: string
+          email: string | null
+          family_card_file_path: string | null
+          full_name: string
+          guardian_id_number_hash: string | null
+          guardian_user_id: string | null
+          id: string
+          is_primary: boolean
+          notes: string | null
+          phone: string
+          player_id: string
+          relationship: string
+          updated_at: string
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email?: string | null
+          family_card_file_path?: string | null
+          full_name: string
+          guardian_id_number_hash?: string | null
+          guardian_user_id?: string | null
+          id?: string
+          is_primary?: boolean
+          notes?: string | null
+          phone: string
+          player_id: string
+          relationship: string
+          updated_at?: string
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          family_card_file_path?: string | null
+          full_name?: string
+          guardian_id_number_hash?: string | null
+          guardian_user_id?: string | null
+          id?: string
+          is_primary?: boolean
+          notes?: string | null
+          phone?: string
+          player_id?: string
+          relationship?: string
+          updated_at?: string
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_guardians_guardian_user_id_fkey"
+            columns: ["guardian_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_guardians_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_guardians_verified_by_fkey"
+            columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -365,12 +540,50 @@ export type Database = {
           status: string
         }[]
       }
+      get_duplicate_investigation_details: {
+        Args: { _verification_id: string }
+        Returns: {
+          birth_date: string
+          case_kind: string
+          city_id: string
+          created_at: string
+          document_file_path: string
+          document_type: string
+          football_id_code: string
+          full_name: string
+          id: string
+          status: string
+          user_id: string
+        }[]
+      }
+      get_my_dynamic_qr_token: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
         Returns: boolean
+      }
+      manage_football_id_status: {
+        Args: {
+          _football_id: string
+          _notes?: string
+          _reason: string
+          _target_status: string
+        }
+        Returns: undefined
+      }
+      resolve_identity_duplicate: {
+        Args: {
+          _action: string
+          _conflicting_verification_id: string
+          _justification: string
+          _pending_verification_id: string
+        }
+        Returns: undefined
       }
       review_identity_verification: {
         Args: {
@@ -380,6 +593,27 @@ export type Database = {
           _rejection_reason: string
         }
         Returns: undefined
+      }
+      review_minor_identity_verification: {
+        Args: {
+          _approval_id: string
+          _child_identity_valid: boolean
+          _name_matches_family_document: boolean
+          _notes: string
+        }
+        Returns: undefined
+      }
+      search_football_ids: {
+        Args: { _query: string }
+        Returns: {
+          code: string
+          full_name: string
+          id: string
+          institution: string
+          regency: string
+          status: Database["public"]["Enums"]["football_id_status"]
+          user_id: string
+        }[]
       }
       submit_identity_verification: {
         Args: {
@@ -393,6 +627,23 @@ export type Database = {
         }
         Returns: string
       }
+      submit_identity_verification_safeguarded: {
+        Args: {
+          _birth_date: string
+          _city_id: string
+          _document_file_path: string
+          _document_number_hash: string
+          _document_type: string
+          _full_name: string
+          _guardian_consent_granted: boolean
+          _guardian_document_file_path: string
+          _guardian_name: string
+          _guardian_phone: string
+          _guardian_relationship: string
+          _selfie_file_path: string
+        }
+        Returns: string
+      }
       verify_football_id: {
         Args: { _code: string }
         Returns: {
@@ -400,6 +651,21 @@ export type Database = {
           display_name: string
           issued_at: string
           status: Database["public"]["Enums"]["football_id_status"]
+        }[]
+      }
+      verify_football_id_v2: {
+        Args: { _code: string; _token?: string; _window?: number }
+        Returns: {
+          avatar_url: string
+          code: string
+          display_name: string
+          is_live_token_valid: boolean
+          issued_at: string
+          organization_name: string
+          scanned_at: string
+          status: Database["public"]["Enums"]["football_id_status"]
+          verification_mode: string
+          verified_at: string
         }[]
       }
     }
@@ -558,6 +824,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       app_role: [

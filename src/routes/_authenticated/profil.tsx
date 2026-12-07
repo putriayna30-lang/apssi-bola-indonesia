@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { LogOut } from "lucide-react";
+import { LockKeyhole, LogOut } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { myIdentityQuery } from "@/lib/me";
 import { REGENCIES } from "@/lib/labels";
 import { isReviewAdmin } from "@/lib/admin-review";
+import { isIdentityProfileLocked, profileNameChangeError } from "@/lib/identity-verification";
 
 export const Route = createFileRoute("/_authenticated/profil")({
   loader: ({ context }) => context.queryClient.ensureQueryData(myIdentityQuery),
@@ -35,11 +36,21 @@ function Profile() {
   const [fullName, setFullName] = useState(data.profile?.full_name ?? "");
   const [phone, setPhone] = useState(data.profile?.phone ?? "");
   const [regency, setRegency] = useState(data.profile?.regency ?? "");
+  const identityLocked = isIdentityProfileLocked({
+    verificationStatus: data.identityVerification?.status,
+    footballIdStatus: data.footballId?.status,
+  });
 
   const save = useMutation({
     mutationFn: async () => {
       const name = fullName.trim();
       if (name.length < 2) throw new Error("Nama minimal 2 karakter.");
+      const nameError = profileNameChangeError({
+        currentName: data.profile?.full_name ?? "",
+        nextName: name,
+        locked: identityLocked,
+      });
+      if (nameError) throw new Error(nameError);
       if (phone && !/^(\+62|0)8[0-9]{7,12}$/.test(phone.trim())) throw new Error("Format nomor HP tidak valid.");
       const { error } = await supabase
         .from("profiles")
@@ -72,8 +83,20 @@ function Profile() {
         }}
       >
         <div className="space-y-1.5">
-          <Label htmlFor="full_name">Nama lengkap</Label>
-          <Input id="full_name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="h-12 bg-card" maxLength={100} />
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="full_name">Nama lengkap</Label>
+            {identityLocked ? (
+              <span className="inline-flex items-center gap-1 rounded-sm bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-800">
+                <LockKeyhole className="size-3" aria-hidden /> Identitas Terverifikasi
+              </span>
+            ) : null}
+          </div>
+          <Input id="full_name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="h-12 bg-card" maxLength={100} readOnly={identityLocked} />
+          {identityLocked ? (
+            <p className="text-xs text-muted-foreground">
+              Nama lengkap telah dikunci sesuai dokumen resmi. Untuk perubahan nama hukum, hubungi sekretariat PSSI/APSSI.
+            </p>
+          ) : null}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="phone">Nomor HP</Label>

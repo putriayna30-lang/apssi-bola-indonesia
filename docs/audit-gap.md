@@ -15,7 +15,7 @@
 | Organization                    | 30%    | organization_types, organization_units, approval keanggotaan                                                |
 | Governance                      | 5%     | organizational_positions, governance_approvals, approval_history, pemisahan scope PSSI/APSSI                |
 | Compliance                      | 0%     | audit_logs, consents, data_access_logs, safeguarding_reports                                                |
-| Player & Guardian               | 0%     | players, player_guardians, player_registrations, player_transfers                                           |
+| Player & Guardian               | 15%    | guardian dan consent anak untuk verifikasi sudah ada; players, registrasi, dan transfer masih belum tersedia |
 | Club                            | 0%     | teams, team_memberships, age_categories                                                                     |
 | Coach (APSSI)                   | 0%     | coaches, coach_licenses, experiences, education_records                                                     |
 | Referee (PSSI)                  | 0%     | referees, referee_licenses, referee_assignments                                                             |
@@ -45,3 +45,29 @@
 - [x] Review identitas dibatasi oleh peran lembaga dan delegasi kabupaten/kota atau provinsi.
 - [x] Deteksi hash duplikasi, eskalasi provinsi, aktivasi Football ID atomik, dan audit status.
 - [x] Portal admin, pratinjau dokumen bertautan sementara, serta tes otorisasi.
+
+## Sprint 4 — Integritas Profil dan Siklus Football ID
+
+- [x] Penguncian nama profil pascaverifikasi melalui trigger database dan UI.
+- [x] RPC suspend, revoke, dan reactivate dengan otorisasi wilayah/lembaga serta audit alasan resmi.
+- [x] Workspace investigasi duplikasi khusus provinsi dengan signed URL dokumen sementara dan putusan teraudit.
+- [x] Tes Vitest aturan profil dan admin; skrip pgTAP untuk otorisasi RPC dan lifecycle database tersedia.
+- [x] Terapkan migrasi ke Supabase eksternal dan generate ulang tipe dari schema remote.
+- [ ] Jalankan skrip pgTAP database setelah mendapat persetujuan untuk eksekusi test di project production.
+
+## Sprint 5 — Perlindungan Anak dan Perwalian
+
+- [x] Tabel consent immutable dan data wali dengan RLS berdasarkan pemilik atau tiket review yang terotorisasi.
+- [x] RPC submit menghitung usia di server, mewajibkan consent/bukti wali untuk minor, dan menjaga signature RPC lama tetap gagal-tertutup untuk anak.
+- [x] Approval minor dikunci oleh trigger database dan RPC safeguarding khusus dengan checklist admin wajib.
+- [x] Form verifikasi minor mencatat data wali, bukti hubungan keluarga, dan persetujuan digital.
+- [x] Portal admin menampilkan data safeguarding, signed URL bukti keluarga, dan checklist sebelum persetujuan.
+- [x] Tes Vitest dan skrip pgTAP untuk usia, consent, validasi submission, serta akses kontak wali.
+- [x] Migrasi Sprint 5 diterapkan ke Supabase eksternal dan tipe TypeScript digenerate ulang dari remote.
+- [ ] Jalankan skrip pgTAP pada database setelah otorisasi eksekusi test tersedia.
+
+## Sprint 6 — Kartu Digital dan QR Dinamis
+
+ [x] Migrasi Sprint 6 diterapkan ke Supabase eksternal dan tipe TypeScript digenerate ulang dari remote.
+ [ ] Jalankan skrip pgTAP setelah otorisasi eksekusi test hosted tersedia.
+- [ ] Jalankan skrip pgTAP setelah otorisasi eksekusi test hosted tersedia.

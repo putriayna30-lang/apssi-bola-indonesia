@@ -1,10 +1,38 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { QRCodeSVG } from "qrcode.react";
-import { Building2 } from "lucide-react";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { Building2, Copy, LoaderCircle, Printer, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/AppShell";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DigitalFootballCard, DigitalFootballCardPrintPreview } from "@/components/card/DigitalFootballCard";
+import { supabase } from "@/integrations/supabase/client";
 import { myIdentityQuery } from "@/lib/me";
-import { idStatusLabel, orgKindLabel } from "@/lib/labels";
+import { orgKindLabel } from "@/lib/labels";
+import { buildVerificationUrl, type DynamicQrPayload } from "@/lib/digital-card";
+
+const rpcClient = supabase as unknown as SupabaseClient;
+
+function dynamicQrTokenQuery(userId: string) {
+  return queryOptions({
+    queryKey: ["my-dynamic-qr-token", userId],
+    queryFn: async (): Promise<DynamicQrPayload> => {
+      const { data, error } = await rpcClient.rpc("get_my_dynamic_qr_token");
+      if (error) throw error;
+      return data as unknown as DynamicQrPayload;
+    },
+    refetchInterval: (query) => {
+      const current = query.state.data;
+      if (!current) return false;
+      if (current.status !== "active") return 30_000;
+      return Math.max(1000, current.expires_in * 1000);
+    },
+    refetchIntervalInBackground: true,
+  });
+}
 
 export const Route = createFileRoute("/_authenticated/football-id")({
   loader: ({ context }) => context.queryClient.ensureQueryData(myIdentityQuery),
@@ -24,39 +52,100 @@ export const Route = createFileRoute("/_authenticated/football-id")({
 function MyId() {
   const { data } = useSuspenseQuery(myIdentityQuery);
   const fid = data.footballId;
-  const status = fid ? idStatusLabel[fid.status] : undefined;
-  const verifyUrl = fid && typeof window !== "undefined" ? `${window.location.origin}/verifikasi?id=${fid.code}` : "";
-  const name = data.profile?.full_name || "Lengkapi nama Anda";
+  const [printOpen, setPrintOpen] = useState(false);
+  const tokenQuery = useQuery({
+    ...dynamicQrTokenQuery(data.userId),
+    enabled: Boolean(fid),
+  });
+  const cardStatus = tokenQuery.data?.status ?? fid?.status ?? "pending";
+  const active = cardStatus === "active";
+  const origin = typeof window === "undefined" ? "https://apssi-bola.id" : window.location.origin;
+  const staticVerificationUrl = fid ? buildVerificationUrl(origin, fid.code) : "";
+  const token = tokenQuery.data?.status === "active" ? tokenQuery.data : null;
+  const dynamicVerificationUrl = token?.token && token.window !== null
+    ? buildVerificationUrl(origin, fid?.code ?? token.code, token)
+    : null;
+  const organizationNames = data.memberships
+    .filter((membership) => membership.status === "active" && membership.organizations?.name)
+    .map((membership) => membership.organizations!.name);
+
+  async function copyVerificationLink() {
+    if (!fid) return;
+    const url = dynamicVerificationUrl ?? staticVerificationUrl;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Link verifikasi berhasil disalin.");
+    } catch {
+      toast.error("Link tidak dapat disalin. Salin alamat halaman verifikasi secara manual.");
+    }
+  }
 
   return (
     <div>
-      <PageHeader title="Football ID Saya" subtitle="Tunjukkan QR ini untuk verifikasi." />
+      <PageHeader title="Football ID Saya" subtitle="Kartu identitas digital resmi." />
       <div className="px-5 pt-5">
         {fid ? (
-          <div className="overflow-hidden rounded-3xl bg-card shadow-card">
-            <div className="bg-hero px-5 py-4 text-primary-foreground">
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-primary-foreground/70">APSSI-BolaID · Sulawesi Selatan</p>
-              <p className="mt-2 truncate text-xl font-bold">{name}</p>
-              <p className="font-mono text-sm text-primary-foreground/85">{fid.code}</p>
-            </div>
-            <div className="flex flex-col items-center gap-4 p-6">
-              <div className="rounded-2xl border p-3">
-                <QRCodeSVG value={verifyUrl} size={176} />
+          <div className="space-y-4">
+            <DigitalFootballCard
+              fullName={data.profile?.full_name || "Lengkapi nama Anda"}
+              avatarUrl={data.profile?.avatar_url ?? null}
+              code={fid.code}
+              status={cardStatus}
+              issuedAt={fid.issued_at}
+              verifiedAt={data.identityVerification?.verified_at ?? null}
+              organizationNames={organizationNames}
+              dynamicVerificationUrl={dynamicVerificationUrl}
+              staticVerificationUrl={staticVerificationUrl}
+              expiresIn={token?.expires_in ?? 0}
+            />
+            {tokenQuery.isError ? (
+              <Alert variant="destructive"><AlertTitle>QR live belum dapat dimuat</AlertTitle><AlertDescription>Periksa koneksi, lalu segarkan QR. Jangan gunakan tangkapan layar untuk verifikasi pertandingan.</AlertDescription></Alert>
+            ) : null}
+            {fid.status === "pending" ? (
+              <div className="rounded-lg border border-warning/40 bg-warning/10 p-4">
+                <p className="text-sm font-semibold">ID provisional · Menunggu verifikasi</p>
+                <p className="mt-1 text-sm text-muted-foreground">QR hanya menampilkan status pendaftaran dan belum berlaku untuk pertandingan.</p>
+                <Link to="/verifikasi-identitas" className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold text-accent underline-offset-4 hover:underline">Ajukan verifikasi identitas</Link>
               </div>
-              {status ? (
-                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${status.tone}`}>{status.label}</span>
-              ) : null}
-              {fid.status === "pending" ? (
-                <div className="space-y-3 text-center">
-                  <p className="text-xs text-muted-foreground">
-                    ID Anda akan aktif setelah identitas diverifikasi oleh organisasi yang berwenang.
-                  </p>
-                  <Link to="/verifikasi-identitas" className="inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold text-accent underline-offset-4 hover:underline">
-                    Ajukan verifikasi identitas
-                  </Link>
-                </div>
+            ) : null}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <Button type="button" variant="outline" className="min-h-11 gap-2" onClick={() => void copyVerificationLink()}>
+                <Copy className="size-4" aria-hidden /> Salin Link Verifikasi Publik
+              </Button>
+              <Button type="button" variant="outline" className="min-h-11 gap-2" onClick={() => setPrintOpen(true)}>
+                <Printer className="size-4" aria-hidden /> Cetak / Unduh KTA
+              </Button>
+              {active ? (
+                <Button type="button" className="min-h-11 gap-2" disabled={tokenQuery.isFetching} onClick={() => void tokenQuery.refetch()}>
+                  {tokenQuery.isFetching ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <RefreshCw className="size-4" aria-hidden />}
+                  Segarkan QR Sekarang
+                </Button>
               ) : null}
             </div>
+            <Dialog open={printOpen} onOpenChange={setPrintOpen}>
+              <DialogContent className="max-h-[92dvh] max-w-4xl overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Pratinjau KTA cetak · ID-1 / CR80</DialogTitle>
+                  <DialogDescription>Ukuran 85,6 × 54 mm. QR cetak membuka verifikasi status publik; gunakan QR live di aplikasi untuk pemeriksaan pertandingan.</DialogDescription>
+                </DialogHeader>
+                <DigitalFootballCardPrintPreview
+                  fullName={data.profile?.full_name || "Lengkapi nama Anda"}
+                  avatarUrl={data.profile?.avatar_url ?? null}
+                  code={fid.code}
+                  status={cardStatus}
+                  issuedAt={fid.issued_at}
+                  verifiedAt={data.identityVerification?.verified_at ?? null}
+                  organizationNames={organizationNames}
+                  dynamicVerificationUrl={null}
+                  staticVerificationUrl={staticVerificationUrl}
+                  expiresIn={0}
+                />
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setPrintOpen(false)}>Tutup</Button>
+                  <Button type="button" className="gap-2" onClick={() => window.print()}><Printer className="size-4" aria-hidden /> Cetak / Simpan PDF</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">Football ID belum tersedia.</p>

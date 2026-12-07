@@ -14,6 +14,9 @@ export type IdentityApprovalScope =
   | "apssi_regional"
   | "apssi_provincial";
 
+export type FootballIdTargetStatus = "suspended" | "revoked" | "active";
+export type FootballInstitution = "pssi" | "apssi";
+
 export function isReviewAdmin(roles: readonly string[]): boolean {
   return REVIEW_ADMIN_ROLES.some((role) => roles.includes(role));
 }
@@ -73,6 +76,39 @@ export function canEscalateApproval(
 
 export function rejectionReasonError(reason: string): string | null {
   return reason.trim().length >= 5 ? null : "Alasan penolakan wajib diisi minimal 5 karakter.";
+}
+
+export function canManageFootballIdStatus(
+  roles: readonly string[],
+  adminRegency: string | null | undefined,
+  targetStatus: FootballIdTargetStatus,
+  ownerRegency: string | null | undefined,
+  institution: FootballInstitution,
+): boolean {
+  if (roles.includes("platform_super_admin")) return true;
+  const provincialRole = `${institution}_provincial_admin`;
+  const regionalRole = `${institution}_regional_admin`;
+  if (roles.includes(provincialRole)) return true;
+  return (
+    targetStatus !== "revoked" &&
+    roles.includes(regionalRole) &&
+    Boolean(adminRegency) &&
+    adminRegency === ownerRegency
+  );
+}
+
+export function canInvestigateDuplicate(
+  roles: readonly string[],
+  targetScope: IdentityApprovalScope,
+): boolean {
+  if (roles.includes("platform_super_admin")) return true;
+  if (targetScope === "platform") return false;
+  const institution = targetScope.startsWith("pssi_") ? "pssi" : "apssi";
+  return roles.includes(`${institution}_provincial_admin`);
+}
+
+export function officialReasonError(reason: string): string | null {
+  return reason.trim().length >= 10 ? null : "Alasan resmi wajib diisi minimal 10 karakter.";
 }
 
 export function calculateAge(birthDate: string, today = new Date()): number {

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { PageHeader } from "@/components/AppShell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -26,10 +27,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
 import { myIdentityQuery } from "@/lib/me";
 import {
+  CHILD_SAFEGUARDING_CONSENT_CLAUSE,
+  CHILD_SAFEGUARDING_TERMS_VERSION,
+  GUARDIAN_RELATIONSHIPS,
   IDENTITY_DOCUMENT_TYPES,
+  isMinorAge,
   getIdentityFileExtension,
   hashDocumentNumber,
   isOwnedIdentityPath,
@@ -38,12 +42,32 @@ import {
   toIdentitySubmissionArgs,
   validateIdentityDetails,
   validateIdentityFile,
+  validateGuardianDetails,
+  type GuardianRelationship,
   type IdentityDocumentType,
 } from "@/lib/identity-verification";
 import { REGENCIES } from "@/lib/labels";
 
 type VerificationStatus = "pending" | "under_review" | "verified" | "rejected";
-type Step = 1 | 2 | 3 | 4;
+type Step = 1 | 2 | 3 | 4 | 5;
+type GuardianForm = {
+  name: string;
+  relationship: "" | "father" | "mother" | "legal_guardian";
+  phone: string;
+  consentGranted: boolean;
+};
+type VerificationErrorKey =
+  | "fullName"
+  | "birthDate"
+  | "cityId"
+  | "documentType"
+  | "documentFile"
+  | "selfieFile"
+  | "guardianName"
+  | "guardianRelationship"
+  | "guardianPhone"
+  | "guardianDocumentFile"
+  | "guardianConsent";
 
 interface VerificationSummary {
   id: string;
@@ -71,12 +95,18 @@ const documentTypeLabels: Record<IdentityDocumentType, string> = {
   akte_kelahiran: "Akta Kelahiran",
   paspor: "Paspor",
 };
-const steps = ["Data Diri", "Dokumen", "Tinjau", "Kirim"];
+const childDocumentTypes: IdentityDocumentType[] = ["kia", "akte_kelahiran", "kartu_keluarga", "paspor"];
+const guardianRelationshipLabels = {
+  father: "Ayah Kandung",
+  mother: "Ibu Kandung",
+  legal_guardian: "Wali Sah yang Ditetapkan Hukum",
+} as const;
+const rpcClient = supabase as unknown as SupabaseClient;
 
 async function uploadIdentityObject(
   userId: string,
   file: File,
-  kind: "document" | "selfie",
+  kind: "document" | "selfie" | "guardian",
 ): Promise<string> {
   const extension = getIdentityFileExtension(file.type);
   if (!extension) throw new Error("Jenis file tidak didukung.");
@@ -143,12 +173,20 @@ function IdentityVerificationPage() {
     documentType: "ktp",
     documentNumber: "",
   });
+  const [guardianForm, setGuardianForm] = useState<GuardianForm>({
+    name: "",
+    relationship: "",
+    phone: "",
+    consentGranted: false,
+  });
   const [documentFile, setDocumentFile] = useState<File | null>(null);
   const [selfieFile, setSelfieFile] = useState<File | null>(null);
+  const [guardianDocumentFile, setGuardianDocumentFile] = useState<File | null>(null);
   const [documentUpload, setDocumentUpload] = useState<{ file: File; path: string } | null>(null);
   const [selfieUpload, setSelfieUpload] = useState<{ file: File; path: string } | null>(null);
+  const [guardianDocumentUpload, setGuardianDocumentUpload] = useState<{ file: File; path: string } | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Partial<Record<VerificationErrorKey, string>>>({});
 
   const documentPreview = useMutation({
     mutationFn: async () => {
@@ -170,13 +208,26 @@ function IdentityVerificationPage() {
 
   const submission = useMutation({
     mutationFn: async () => {
+      const minor = isMinorAge(form.birthDate);
       const detailErrors = validateIdentityDetails(form);
       const documentError = validateIdentityFile(documentFile, "document");
       const selfieError = validateIdentityFile(selfieFile, "selfie");
+      const guardianDetailErrors = minor ? validateGuardianDetails(guardianForm) : {};
+      const guardianDocumentError = minor
+        ? validateIdentityFile(guardianDocumentFile, "guardian_document")
+        : null;
       const nextErrors = {
         ...detailErrors,
         ...(documentError ? { documentFile: documentError } : {}),
         ...(selfieError ? { selfieFile: selfieError } : {}),
+        ...(minor && !childDocumentTypes.includes(form.documentType)
+          ? { documentType: "Pemohon di bawah 18 tahun wajib menggunakan dokumen identitas anak." }
+          : {}),
+        ...(guardianDetailErrors.name ? { guardianName: guardianDetailErrors.name } : {}),
+        ...(guardianDetailErrors.relationship ? { guardianRelationship: guardianDetailErrors.relationship } : {}),
+        ...(guardianDetailErrors.phone ? { guardianPhone: guardianDetailErrors.phone } : {}),
+        ...(guardianDetailErrors.consentGranted ? { guardianConsent: guardianDetailErrors.consentGranted } : {}),
+        ...(guardianDocumentError ? { guardianDocumentFile: guardianDocumentError } : {}),
       };
       setErrors(nextErrors);
       if (Object.keys(nextErrors).length > 0)
@@ -185,19 +236,23 @@ function IdentityVerificationPage() {
 
       const uploadFile = async (
         file: File,
-        kind: "document" | "selfie",
+        kind: "document" | "selfie" | "guardian",
         cached: { file: File; path: string } | null,
       ) => {
         if (cached?.file === file) return cached.path;
         const path = await uploadIdentityObject(identity.userId, file, kind);
         if (kind === "document") setDocumentUpload({ file, path });
-        else setSelfieUpload({ file, path });
+        else if (kind === "selfie") setSelfieUpload({ file, path });
+        else setGuardianDocumentUpload({ file, path });
         return path;
       };
 
       const documentFilePath = await uploadFile(documentFile, "document", documentUpload);
       const selfieFilePath = selfieFile
         ? await uploadFile(selfieFile, "selfie", selfieUpload)
+        : null;
+      const guardianDocumentFilePath = minor && guardianDocumentFile
+        ? await uploadFile(guardianDocumentFile, "guardian", guardianDocumentUpload)
         : null;
       const documentNumberHash = await hashDocumentNumber(form.documentNumber);
       const args = toIdentitySubmissionArgs({
@@ -208,13 +263,19 @@ function IdentityVerificationPage() {
         fullName: form.fullName,
         birthDate: form.birthDate,
         cityId: form.cityId,
+        guardianName: minor ? guardianForm.name : null,
+        guardianRelationship: minor ? guardianForm.relationship as GuardianRelationship : null,
+        guardianPhone: minor ? guardianForm.phone : null,
+        guardianDocumentFilePath,
+        guardianConsentGranted: minor && guardianForm.consentGranted,
       });
-      const { data, error } = await supabase.rpc(
-        "submit_identity_verification",
-        args as unknown as Database["public"]["Functions"]["submit_identity_verification"]["Args"],
+      const { data, error } = await rpcClient.rpc(
+        "submit_identity_verification_safeguarded",
+        args,
       );
       if (error) {
         if (error.code === "23505") throw new Error("Sudah ada pengajuan yang sedang diproses.");
+        if (error.code === "22023") throw new Error(error.message);
         throw new Error("Pengajuan belum tersimpan. Dokumen tetap tersedia untuk dicoba kembali.");
       }
       return data as string;
@@ -227,7 +288,7 @@ function IdentityVerificationPage() {
       ]);
     },
     onError: (error) => {
-      setStep(3);
+      setStep(4);
       void verificationQuery.refetch();
       if (error instanceof Error && error.message !== "Periksa kembali data dan dokumen Anda.") {
         toast.error(error.message);
@@ -238,15 +299,29 @@ function IdentityVerificationPage() {
   function updateForm<K extends keyof VerificationForm>(key: K, value: VerificationForm[K]) {
     setForm((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: "" }));
+    if (key === "birthDate" && isMinorAge(value as string) && form.documentType === "ktp") {
+      setForm((current) => ({ ...current, documentType: "kia" }));
+    }
+  }
+
+  function updateGuardian<K extends keyof GuardianForm>(key: K, value: GuardianForm[K]) {
+    setGuardianForm((current) => ({ ...current, [key]: value }));
+    const errorKey: VerificationErrorKey = key === "name" ? "guardianName" : key === "relationship" ? "guardianRelationship" : key === "phone" ? "guardianPhone" : "guardianConsent";
+    setErrors((current) => ({ ...current, [errorKey]: "" }));
   }
 
   function continueToDocuments() {
-    const nextErrors = validateIdentityDetails(form);
+    const nextErrors = {
+      ...validateIdentityDetails(form),
+      ...(isMinorAge(form.birthDate) && !childDocumentTypes.includes(form.documentType)
+        ? { documentType: "Pemohon di bawah 18 tahun wajib menggunakan dokumen identitas anak." }
+        : {}),
+    };
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length === 0) setStep(2);
   }
 
-  function continueToReview() {
+  function continueFromDocuments() {
     const nextErrors = {
       ...(validateIdentityFile(documentFile, "document")
         ? { documentFile: validateIdentityFile(documentFile, "document")! }
@@ -256,16 +331,34 @@ function IdentityVerificationPage() {
         : {}),
     };
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length === 0) setStep(3);
+    if (Object.keys(nextErrors).length === 0) setStep(isMinorAge(form.birthDate) ? 3 : 4);
+  }
+
+  function continueToReview() {
+    const detailErrors = validateGuardianDetails(guardianForm);
+    const documentError = validateIdentityFile(guardianDocumentFile, "guardian_document");
+    const nextErrors = {
+      ...(detailErrors.name ? { guardianName: detailErrors.name } : {}),
+      ...(detailErrors.relationship ? { guardianRelationship: detailErrors.relationship } : {}),
+      ...(detailErrors.phone ? { guardianPhone: detailErrors.phone } : {}),
+      ...(detailErrors.consentGranted ? { guardianConsent: detailErrors.consentGranted } : {}),
+      ...(documentError ? { guardianDocumentFile: documentError } : {}),
+    };
+    setErrors((current) => ({ ...current, ...nextErrors }));
+    if (Object.keys(nextErrors).length === 0) setStep(4);
   }
 
   function submit() {
-    setStep(4);
+    setStep(5);
     submission.mutate();
   }
 
   const verification = verificationQuery.data;
-  const isMinor = form.birthDate ? isUnder18(form.birthDate) : false;
+  const isMinor = form.birthDate ? isMinorAge(form.birthDate) : false;
+  const stageLabels = isMinor
+    ? ["Data Diri", "Dokumen", "Otorisasi Wali", "Tinjau", "Kirim"]
+    : ["Data Diri", "Dokumen", "Tinjau", "Kirim"];
+  const displayedStep = step === 5 ? stageLabels.length : isMinor ? step : step >= 4 ? step - 1 : step;
 
   return (
     <div>
@@ -313,10 +406,10 @@ function IdentityVerificationPage() {
             ) : null}
 
             <ol className="grid grid-cols-4 gap-1" aria-label="Tahapan pengajuan">
-              {steps.map((label, index) => {
+              {stageLabels.map((label, index) => {
                 const number = index + 1;
-                const active = step === number;
-                const complete = step > number;
+                const active = displayedStep === number;
+                const complete = displayedStep > number;
                 return (
                   <li
                     key={label}
@@ -343,9 +436,7 @@ function IdentityVerificationPage() {
                 <ShieldCheck className="size-4" aria-hidden />
                 <AlertTitle>Perlindungan data anak</AlertTitle>
                 <AlertDescription>
-                  Data identitas Anda yang berusia di bawah 18 tahun hanya digunakan untuk
-                  verifikasi dan dilindungi sesuai kebijakan privasi. Fitur pendamping wali belum
-                  tersedia pada tahap ini.
+                  Perlindungan Data Anak (&lt; 18 Tahun) Aktif. Wajib melampirkan data dan otorisasi Orang Tua / Wali Sah.
                 </AlertDescription>
               </Alert>
             ) : null}
@@ -419,13 +510,14 @@ function IdentityVerificationPage() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {IDENTITY_DOCUMENT_TYPES.map((type) => (
+                        {(isMinor ? childDocumentTypes : IDENTITY_DOCUMENT_TYPES).map((type) => (
                           <SelectItem key={type} value={type}>
-                            {documentTypeLabels[type]}
+                            {isMinor && type === "paspor" ? "Paspor Anak" : documentTypeLabels[type]}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
+                    {errors.documentType ? <FieldError>{errors.documentType}</FieldError> : null}
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="identity-document-number">Nomor dokumen (opsional)</Label>
@@ -502,7 +594,60 @@ function IdentityVerificationPage() {
                 </div>
               ) : null}
 
-              {step >= 3 ? (
+              {isMinor && step === 3 ? (
+                <div className="space-y-5">
+                  <div className="flex items-start gap-3">
+                    <ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+                    <div>
+                      <h2 className="font-semibold">Otorisasi Wali Sah</h2>
+                      <p className="mt-1 text-sm text-muted-foreground">Data ini hanya dapat diakses oleh keluarga terkait dan petugas pemeriksa berwenang.</p>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="guardian-name">Nama lengkap Orang Tua / Wali</Label>
+                    <Input id="guardian-name" autoComplete="name" maxLength={100} value={guardianForm.name} onChange={(event) => updateGuardian("name", event.target.value)} className="min-h-12" aria-invalid={Boolean(errors.guardianName)} />
+                    {errors.guardianName ? <FieldError>{errors.guardianName}</FieldError> : null}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="guardian-relationship">Hubungan dengan atlet</Label>
+                    <Select value={guardianForm.relationship} onValueChange={(value) => updateGuardian("relationship", value as GuardianForm["relationship"])}>
+                      <SelectTrigger id="guardian-relationship" className="min-h-12 w-full" aria-invalid={Boolean(errors.guardianRelationship)}><SelectValue placeholder="Pilih hubungan keluarga" /></SelectTrigger>
+                      <SelectContent>
+                        {GUARDIAN_RELATIONSHIPS.map((relationship) => <SelectItem key={relationship} value={relationship}>{guardianRelationshipLabels[relationship]}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    {errors.guardianRelationship ? <FieldError>{errors.guardianRelationship}</FieldError> : null}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="guardian-phone">Nomor WhatsApp / Handphone aktif wali</Label>
+                    <Input id="guardian-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={16} placeholder="08xxxxxxxxxx atau +628xxxxxxxxxx" value={guardianForm.phone} onChange={(event) => updateGuardian("phone", event.target.value)} className="min-h-12" aria-invalid={Boolean(errors.guardianPhone)} />
+                    {errors.guardianPhone ? <FieldError>{errors.guardianPhone}</FieldError> : null}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="guardian-document-file">Bukti hubungan keluarga <span className="text-destructive">*</span></Label>
+                    <Input id="guardian-document-file" type="file" accept="image/jpeg,image/png,application/pdf" onChange={(event) => {
+                      const file = event.target.files?.[0] ?? null;
+                      setGuardianDocumentFile(file);
+                      setGuardianDocumentUpload(null);
+                      setErrors((current) => ({ ...current, guardianDocumentFile: validateIdentityFile(file, "guardian_document") ?? "" }));
+                    }} className="min-h-12 py-2" aria-invalid={Boolean(errors.guardianDocumentFile)} />
+                    <p className="text-xs text-muted-foreground">Kartu Keluarga atau Akta Kelahiran; JPEG, PNG, atau PDF; maksimal 5 MB.</p>
+                    {guardianDocumentFile ? <p className="text-xs text-muted-foreground">Bukti perwalian dipilih.</p> : null}
+                    {errors.guardianDocumentFile ? <FieldError>{errors.guardianDocumentFile}</FieldError> : null}
+                  </div>
+                  <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
+                    <h3 className="text-sm font-semibold">Persetujuan Perlindungan Anak · {CHILD_SAFEGUARDING_TERMS_VERSION}</h3>
+                    <p className="text-sm leading-6 text-muted-foreground">{CHILD_SAFEGUARDING_CONSENT_CLAUSE}</p>
+                    <label className="flex items-start gap-3 text-sm font-medium">
+                      <input type="checkbox" checked={guardianForm.consentGranted} onChange={(event) => updateGuardian("consentGranted", event.target.checked)} className="mt-1 size-4 shrink-0 accent-primary" aria-invalid={Boolean(errors.guardianConsent)} />
+                      <span>Saya menyetujui ketentuan perlindungan anak &amp; pemrosesan data identitas atlet di atas.</span>
+                    </label>
+                    {errors.guardianConsent ? <FieldError>{errors.guardianConsent}</FieldError> : null}
+                  </div>
+                </div>
+              ) : null}
+
+              {step >= 4 ? (
                 <div className="space-y-4">
                   <div className="flex items-start gap-3">
                     <FileCheck2 className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
@@ -533,6 +678,15 @@ function IdentityVerificationPage() {
                       label="Pas foto/swafoto"
                       value={selfieFile ? "Foto dipilih" : "Tidak ditambahkan"}
                     />
+                    {isMinor ? (
+                      <>
+                        <ReviewRow label="Nama wali" value={guardianForm.name.trim() || "Belum diisi"} />
+                        <ReviewRow label="Hubungan wali" value={guardianForm.relationship ? guardianRelationshipLabels[guardianForm.relationship] : "Belum dipilih"} />
+                        <ReviewRow label="Nomor wali" value={guardianForm.phone || "Belum diisi"} />
+                        <ReviewRow label="Bukti hubungan keluarga" value={guardianDocumentFile ? "Dokumen dipilih" : "Belum dipilih"} />
+                        <ReviewRow label="Persetujuan wali" value={guardianForm.consentGranted ? `Diberikan · Ketentuan ${CHILD_SAFEGUARDING_TERMS_VERSION}` : "Belum diberikan"} />
+                      </>
+                    ) : null}
                   </dl>
                   {documentFile ? (
                     <div className="space-y-2">
@@ -580,7 +734,7 @@ function IdentityVerificationPage() {
                   variant="outline"
                   className="min-h-12 flex-1 gap-2"
                   disabled={submission.isPending}
-                  onClick={() => setStep(step === 4 ? 3 : ((step - 1) as Step))}
+                  onClick={() => setStep(step === 5 ? 4 : step === 4 ? (isMinor ? 3 : 2) : ((step - 1) as Step))}
                 >
                   <ArrowLeft className="size-4" aria-hidden /> Kembali
                 </Button>
@@ -595,11 +749,16 @@ function IdentityVerificationPage() {
                 </Button>
               ) : null}
               {step === 2 ? (
+                <Button type="button" className="min-h-12 flex-1 gap-2" onClick={continueFromDocuments}>
+                  {isMinor ? "Lanjut ke otorisasi wali" : "Tinjau pengajuan"} <ArrowRight className="size-4" aria-hidden />
+                </Button>
+              ) : null}
+              {isMinor && step === 3 ? (
                 <Button type="button" className="min-h-12 flex-1 gap-2" onClick={continueToReview}>
                   Tinjau pengajuan <ArrowRight className="size-4" aria-hidden />
                 </Button>
               ) : null}
-              {step >= 3 ? (
+              {step >= 4 ? (
                 <Button
                   type="button"
                   className="min-h-12 flex-1 gap-2"
@@ -684,17 +843,4 @@ function FieldError({ children }: { children: string }) {
       {children}
     </p>
   );
-}
-
-function isUnder18(value: string): boolean {
-  const birthDate = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(birthDate.getTime())) return false;
-  const today = new Date();
-  let age = today.getFullYear() - birthDate.getFullYear();
-  if (
-    today.getMonth() < birthDate.getMonth() ||
-    (today.getMonth() === birthDate.getMonth() && today.getDate() < birthDate.getDate())
-  )
-    age -= 1;
-  return age < 18;
 }
