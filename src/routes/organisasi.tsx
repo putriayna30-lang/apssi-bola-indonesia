@@ -5,6 +5,19 @@ import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/AppShell";
 import { orgKindLabel } from "@/lib/labels";
 
+const teamsQuery = queryOptions({
+  queryKey: ["public-active-teams"],
+  queryFn: async () => {
+    const { data, error } = await supabase
+      .from("teams")
+      .select("id,organization_id,name,gender,age_categories(code,name),player_registrations(status)")
+      .eq("is_active", true)
+      .order("name");
+    if (error) throw error;
+    return data ?? [];
+  },
+});
+
 const orgsQuery = queryOptions({
   queryKey: ["organizations"],
   queryFn: async () => {
@@ -18,7 +31,10 @@ const orgsQuery = queryOptions({
 });
 
 export const Route = createFileRoute("/organisasi")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(orgsQuery),
+  loader: ({ context }) => Promise.all([
+    context.queryClient.ensureQueryData(orgsQuery),
+    context.queryClient.ensureQueryData(teamsQuery),
+  ]),
   head: () => ({
     meta: [
       { title: "Direktori Organisasi — APSSI-BolaID" },
@@ -34,6 +50,7 @@ export const Route = createFileRoute("/organisasi")({
 
 function Orgs() {
   const { data } = useSuspenseQuery(orgsQuery);
+  const { data: teams } = useSuspenseQuery(teamsQuery);
   return (
     <div>
       <PageHeader title="Organisasi" subtitle="Direktori publik Sulawesi Selatan" />
@@ -52,6 +69,26 @@ function Orgs() {
                 </p>
               ) : null}
               {o.description ? <p className="mt-2 text-sm text-muted-foreground">{o.description}</p> : null}
+              {["club", "ssb", "academy"].includes(o.kind) ? (
+                <div className="mt-3 border-t pt-3">
+                  <p className="text-xs font-bold uppercase text-accent">Tim &amp; Kategori Umur</p>
+                  {teams.filter((team) => team.organization_id === o.id).length === 0 ? (
+                    <p className="mt-1 text-xs text-muted-foreground">Belum ada tim aktif.</p>
+                  ) : (
+                    <ul className="mt-2 space-y-1.5">
+                      {teams.filter((team) => team.organization_id === o.id).map((team) => {
+                        const rosterCount = team.player_registrations?.filter((registration) => registration.status === "approved").length ?? 0;
+                        return (
+                          <li key={team.id} className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs">
+                            <span><strong>{team.age_categories?.code}</strong> · {team.name}</span>
+                            <span className="shrink-0 font-semibold text-muted-foreground">{rosterCount} pemain</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              ) : null}
             </div>
           </li>
         ))}

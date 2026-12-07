@@ -130,6 +130,76 @@ function Profile() {
     },
   });
 
+  const playerProfile = useQuery({
+    queryKey: ["my-player-profile", data.userId],
+    queryFn: async () => {
+      const { data: player, error } = await rpcClient
+        .from("players")
+        .select("id,primary_position,secondary_position,preferred_foot,height_cm,weight_kg,status")
+        .eq("user_id", data.userId)
+        .maybeSingle();
+      if (error) throw error;
+      return player;
+    },
+  });
+
+  const [teamId, setTeamId] = useState("");
+  const [jerseyNumber, setJerseyNumber] = useState("");
+  const [registrationPosition, setRegistrationPosition] = useState("MF");
+  const [guardianConsentId, setGuardianConsentId] = useState("");
+
+  const availableTeams = useQuery({
+    queryKey: ["available-player-teams"],
+    queryFn: async () => {
+      const { data: teams, error } = await rpcClient
+        .from("teams")
+        .select("id,name,organization_id,organizations(name,kind),age_categories(code,name)")
+        .eq("is_active", true)
+        .order("name");
+      if (error) throw error;
+      return teams ?? [];
+    },
+  });
+
+  const registrationHistory = useQuery({
+    queryKey: ["my-player-registration-history", data.userId, playerProfile.data?.id],
+    enabled: Boolean(playerProfile.data?.id),
+    queryFn: async () => {
+      const { data: registrations, error } = await rpcClient
+        .from("player_registrations")
+        .select("id,status,jersey_number,position,registered_at,teams(name,organizations(name))")
+        .eq("player_id", playerProfile.data!.id)
+        .order("registered_at", { ascending: false });
+      if (error) throw error;
+      return registrations ?? [];
+    },
+  });
+
+  const registerTeamMutation = useMutation({
+    mutationFn: async () => {
+      if (!teamId) throw new Error("Pilih tim atau kategori umur terlebih dahulu.");
+      const jersey = jerseyNumber.trim() ? Number(jerseyNumber) : null;
+      if (jersey !== null && (!Number.isInteger(jersey) || jersey < 1 || jersey > 99)) {
+        throw new Error("Nomor punggung harus antara 1 sampai 99.");
+      }
+      const { error } = await rpcClient.rpc("register_player_to_team", {
+        _team_id: teamId,
+        _user_id: data.userId,
+        _jersey_number: jersey,
+        _position: registrationPosition,
+        _guardian_consent_id: guardianConsentId || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Permohonan registrasi ke tim dikirim.");
+      setTeamId("");
+      setJerseyNumber("");
+      void qc.invalidateQueries({ queryKey: ["my-player-registration-history", data.userId] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Registrasi tim gagal dikirim."),
+  });
+
   const consents = useQuery({
     queryKey: ["my-consents", data.userId],
     queryFn: async () => {
@@ -337,6 +407,55 @@ function Profile() {
             </div>
           ))}
         </section>
+        {playerProfile.data ? (
+          <section className="mt-5 space-y-2" aria-label="Data atlet">
+            <h2 className="text-sm font-bold">Profil Atlet Saya</h2>
+            <div className="grid grid-cols-2 gap-2 rounded-lg border bg-card p-3 text-sm">
+              <p><span className="text-muted-foreground">Posisi Utama:</span> <strong>{playerProfile.data.primary_position}</strong></p>
+              <p><span className="text-muted-foreground">Posisi Sekunder:</span> <strong>{playerProfile.data.secondary_position ?? "-"}</strong></p>
+              <p><span className="text-muted-foreground">Kaki Dominan:</span> <strong>{playerProfile.data.preferred_foot ?? "-"}</strong></p>
+              <p><span className="text-muted-foreground">Tinggi/Berat:</span> <strong>{playerProfile.data.height_cm ?? "-"}/{playerProfile.data.weight_kg ?? "-"}</strong></p>
+            </div>
+          </section>
+        ) : null}
+
+        {data.footballId?.status === "active" ? (
+          <section className="mt-5 space-y-3" aria-label="Pendaftaran ke tim">
+            <h2 className="text-sm font-bold">Daftar ke SSB / Klub / Akademi</h2>
+            <Select value={teamId} onValueChange={setTeamId}>
+              <SelectTrigger className="h-12 w-full bg-card"><SelectValue placeholder="Pilih tim menurut kategori umur" /></SelectTrigger>
+              <SelectContent>
+                {availableTeams.data?.map((team) => (
+                  <SelectItem key={team.id} value={team.id}>{team.organizations?.[0]?.name} · {team.age_categories?.[0]?.name} · {team.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="grid grid-cols-2 gap-2">
+              <Select value={registrationPosition} onValueChange={setRegistrationPosition}>
+                <SelectTrigger className="h-12 bg-card"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {(["GK", "DF", "MF", "FW"] as const).map((position) => <SelectItem key={position} value={position}>{position}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Input inputMode="numeric" placeholder="Nomor punggung" value={jerseyNumber} onChange={(event) => setJerseyNumber(event.target.value.replace(/[^0-9]/g, ""))} className="h-12 bg-card" />
+            </div>
+            <Button type="button" className="h-12 w-full" disabled={registerTeamMutation.isPending} onClick={() => registerTeamMutation.mutate()}>
+              {registerTeamMutation.isPending ? "Mengirim…" : "Ajukan Registrasi Tim"}
+            </Button>
+            {registrationHistory.data?.length ? (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-muted-foreground">Riwayat keanggotaan</p>
+                {registrationHistory.data.map((registration) => (
+                  <div key={registration.id} className="flex items-center justify-between gap-2 rounded-lg border p-3 text-sm">
+                    <span>{registration.teams?.[0]?.name} · {registration.position ?? "-"} · {registration.jersey_number ?? "-"}</span>
+                    <span className="text-xs font-semibold">{registration.status}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+
         <h2 className="mt-5 text-sm font-bold">Peran</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {data.roles.length ? data.roles.join(", ") : "Belum ada peran. Peran diberikan melalui persetujuan organisasi."}
