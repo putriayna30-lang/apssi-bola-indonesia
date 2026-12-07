@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  canApproveRegistration,
   isPlayerEligibleForCategory,
+  maskMinorName,
   validateJerseyNumber,
   validatePlayerPosition,
+  validateRejectionReason,
 } from "./player-management";
 
 const today = new Date("2026-12-07T12:00:00");
@@ -34,5 +37,21 @@ describe("player management rules", () => {
     expect(validatePlayerPosition("MF")).toBeNull();
     expect(validatePlayerPosition("FW")).toBeNull();
     expect(validatePlayerPosition("CB")).not.toBeNull();
+  });
+
+  it("masks minor names to initials", () => {
+    expect(maskMinorName("Andi Rahman")).toBe("A. R.");
+    expect(maskMinorName("  Siti   Nur Aisyah ")).toBe("S. N. A.");
+  });
+
+  it("prevents approving a minor without verified guardian", () => {
+    expect(canApproveRegistration({ isMinor: true, guardianVerified: false })).toBe(false);
+    expect(canApproveRegistration({ isMinor: true, guardianVerified: true })).toBe(true);
+    expect(canApproveRegistration({ isMinor: false, guardianVerified: false })).toBe(true);
+  });
+
+  it("requires a rejection reason of at least ten trimmed characters", () => {
+    expect(validateRejectionReason(" terlalu ")).not.toBeNull();
+    expect(validateRejectionReason("Dokumen kurang jelas")).toBeNull();
   });
 });

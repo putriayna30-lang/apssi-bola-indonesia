@@ -15,8 +15,8 @@
 | Organization                    | 30%    | organization_types, organization_units, approval keanggotaan                                                |
 | Governance                      | 5%     | organizational_positions, governance_approvals, approval_history, pemisahan scope PSSI/APSSI                |
 | Compliance                      | 0%     | audit_logs, consents, data_access_logs, safeguarding_reports                                                |
-| Player & Guardian               | 15%    | guardian dan consent anak untuk verifikasi sudah ada; players, registrasi, dan transfer masih belum tersedia |
-| Club                            | 0%     | teams, team_memberships, age_categories                                                                     |
+| Player & Guardian               | 75%    | Profil pemain terikat Football ID, registrasi tim, kategori umur, dan consent wali tersedia; transfer masih belum tersedia |
+| Club                            | 70%    | teams, age_categories, antrean registrasi, portal klub, isolasi organisasi, dan roster publik tersedia      |
 | Coach (APSSI)                   | 0%     | coaches, coach_licenses, experiences, education_records                                                     |
 | Referee (PSSI)                  | 0%     | referees, referee_licenses, referee_assignments                                                             |
 | Competition & Match             | 0%     | competitions, competition_teams, rules, matches, officials, events, reports, results                        |
@@ -28,8 +28,8 @@
 ## Rencana fase (urutan migrasi)
 
 - [ ] F1 Governance & Audit: audit_logs, governance_approvals, approval_history; halaman Admin (aktivasi ID, approve keanggotaan) per scope PSSI/APSSI.
-- [ ] F2 Pemain & Wali + consents (wajib untuk <18 th).
-- [ ] F3 Klub/SSB: teams, age_categories, team_memberships.
+- [x] F2 Pemain & Wali + consents (wajib untuk <18 th); registrasi pemain terikat Football ID aktif.
+- [x] F3 Klub/SSB: teams, age_categories, player_registrations, dan portal roster.
 - [ ] F4 Pelatih (APSSI) & Wasit (PSSI) + lisensi.
 - [ ] F5 Kompetisi & pertandingan (validasi pemain via Football ID).
 - [ ] F6 Training, education, venue, finance, komunikasi, analitik.
@@ -71,3 +71,13 @@
  [x] Migrasi Sprint 6 diterapkan ke Supabase eksternal dan tipe TypeScript digenerate ulang dari remote.
  [ ] Jalankan skrip pgTAP setelah otorisasi eksekusi test hosted tersedia.
 - [ ] Jalankan skrip pgTAP setelah otorisasi eksekusi test hosted tersedia.
+
+## Sprint 9 — Portal Klub, Keunikan Jersey, dan Roster Publik
+
+- [x] Nomor punggung approved unik per tim; bentrok ditolak dengan pesan terarah dan keputusan diaudit.
+- [x] Queue klub dibatasi pada pengurus ber-role dan membership aktif; review registrasi minor dicatat pada log akses PDP.
+- [x] Portal klub, filter antrean URL, dialog persetujuan/penolakan, dan consent wali atlet anak.
+- [x] Roster publik hanya menampilkan pemain approved pada tim aktif dan menyamarkan nama atlet minor.
+- [x] Migration Sprint 9 diterapkan ke Supabase eksternal dan tipe TypeScript digenerate ulang.
+- [x] Vitest: seluruh 47 tes lulus.
+- [ ] Jalankan pgTAP Sprint 9 secara lokal setelah Docker Desktop tersedia; `supabase test db` terhenti karena Docker daemon tidak berjalan.

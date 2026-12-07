@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,6 +20,7 @@ import { isReviewAdmin } from "@/lib/admin-review";
 import { isIdentityProfileLocked, profileNameChangeError } from "@/lib/identity-verification";
 import { legalCorrectionExtension, nameCorrectionNameError, nameCorrectionReasonError, validateLegalCorrectionFile } from "@/lib/name-correction";
 import { normalizeIndonesianPhone, validateIndonesianPhone, validateOtpCode } from "@/lib/contact-verification";
+import { calculateAge } from "@/lib/player-management";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
@@ -147,6 +149,27 @@ function Profile() {
   const [jerseyNumber, setJerseyNumber] = useState("");
   const [registrationPosition, setRegistrationPosition] = useState("MF");
   const [guardianConsentId, setGuardianConsentId] = useState("");
+  const playerAge = data.identityVerification?.birth_date ? calculateAge(data.identityVerification.birth_date) : null;
+  const isMinorPlayer = playerAge !== null && playerAge < 18;
+
+  const managedOrganizations = useQuery({
+    queryKey: ["my-managed-organizations"],
+    queryFn: async () => {
+      const { data: organizations, error } = await rpcClient.rpc("get_my_managed_organizations");
+      if (error) throw error;
+      return organizations ?? [];
+    },
+  });
+
+  const guardianConsents = useQuery({
+    queryKey: ["my-guardian-consents-for-player", data.userId],
+    enabled: isMinorPlayer,
+    queryFn: async () => {
+      const { data: consents, error } = await rpcClient.rpc("get_my_guardian_consents_for_player");
+      if (error) throw error;
+      return (consents ?? []) as Array<{ consent_id: string; guardian_name: string; relationship: string; granted_at: string; guardian_verified: boolean }>;
+    },
+  });
 
   const availableTeams = useQuery({
     queryKey: ["available-player-teams"],
@@ -178,6 +201,9 @@ function Profile() {
   const registerTeamMutation = useMutation({
     mutationFn: async () => {
       if (!teamId) throw new Error("Pilih tim atau kategori umur terlebih dahulu.");
+      if (isMinorPlayer && !guardianConsents.data?.some((consent) => consent.consent_id === guardianConsentId && consent.guardian_verified)) {
+        throw new Error("Pilih persetujuan wali sah yang masih berlaku dan terverifikasi.");
+      }
       const jersey = jerseyNumber.trim() ? Number(jerseyNumber) : null;
       if (jersey !== null && (!Number.isInteger(jersey) || jersey < 1 || jersey > 99)) {
         throw new Error("Nomor punggung harus antara 1 sampai 99.");
@@ -187,7 +213,7 @@ function Profile() {
         _user_id: data.userId,
         _jersey_number: jersey,
         _position: registrationPosition,
-        _guardian_consent_id: guardianConsentId || null,
+        _guardian_consent_id: isMinorPlayer ? guardianConsentId || null : null,
       });
       if (error) throw error;
     },
@@ -195,6 +221,7 @@ function Profile() {
       toast.success("Permohonan registrasi ke tim dikirim.");
       setTeamId("");
       setJerseyNumber("");
+      setGuardianConsentId("");
       void qc.invalidateQueries({ queryKey: ["my-player-registration-history", data.userId] });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Registrasi tim gagal dikirim."),
@@ -383,6 +410,11 @@ function Profile() {
             Portal Admin &amp; Verifikasi ID <span aria-hidden className="text-primary">→</span>
           </Link>
         ) : null}
+        {managedOrganizations.data?.length ? (
+          <Link to="/klub" className="mt-3 flex min-h-12 items-center justify-between rounded-xl border border-primary/25 bg-primary/5 px-4 text-sm font-semibold text-foreground">
+            Portal Klub <span aria-hidden className="text-primary">→</span>
+          </Link>
+        ) : null}
         <button type="button" className="mt-3 flex min-h-12 w-full items-center justify-between rounded-xl border bg-card px-4 text-left" onClick={() => setPdpOpen(true)}>
           <span className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4 text-emerald-700" aria-hidden /> Transparansi Data Pribadi (UU PDP No. 27/2022)</span>
           <span aria-hidden className="text-primary">→</span>
@@ -439,7 +471,34 @@ function Profile() {
               </Select>
               <Input inputMode="numeric" placeholder="Nomor punggung" value={jerseyNumber} onChange={(event) => setJerseyNumber(event.target.value.replace(/[^0-9]/g, ""))} className="h-12 bg-card" />
             </div>
-            <Button type="button" className="h-12 w-full" disabled={registerTeamMutation.isPending} onClick={() => registerTeamMutation.mutate()}>
+            {isMinorPlayer ? (
+              <fieldset className="space-y-2 rounded-lg border p-3">
+                <legend className="px-1 text-sm font-semibold">Pilih Persetujuan Wali Sah</legend>
+                {guardianConsents.data?.filter((consent) => consent.guardian_verified).length ? (
+                  guardianConsents.data?.map((consent) => (
+                    <label key={consent.consent_id} className="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm">
+                      <input type="radio" name="guardian-consent" value={consent.consent_id} checked={guardianConsentId === consent.consent_id} onChange={() => setGuardianConsentId(consent.consent_id)} className="mt-1 size-4 accent-primary" disabled={!consent.guardian_verified} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold">{consent.guardian_name} · {consent.relationship}</span>
+                        <span className="mt-1 block text-xs text-muted-foreground">Disetujui {new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(new Date(consent.granted_at))}</span>
+                      </span>
+                      <span className={`shrink-0 rounded-sm px-2 py-1 text-xs font-semibold ${consent.guardian_verified ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"}`}>
+                        {consent.guardian_verified ? "Terverifikasi" : "Perlu verifikasi"}
+                      </span>
+                    </label>
+                  ))
+                ) : (
+                  <Alert>
+                    <ShieldCheck className="size-4" aria-hidden />
+                    <AlertTitle>Persetujuan wali belum tersedia</AlertTitle>
+                    <AlertDescription>
+                      Lengkapi otorisasi wali sebelum mendaftar ke tim. <Link to="/verifikasi-identitas" className="font-semibold underline">Buka verifikasi identitas</Link>.
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </fieldset>
+            ) : null}
+            <Button type="button" className="h-12 w-full" disabled={registerTeamMutation.isPending || (isMinorPlayer && !guardianConsents.data?.some((consent) => consent.consent_id === guardianConsentId && consent.guardian_verified))} onClick={() => registerTeamMutation.mutate()}>
               {registerTeamMutation.isPending ? "Mengirim…" : "Ajukan Registrasi Tim"}
             </Button>
             {registrationHistory.data?.length ? (

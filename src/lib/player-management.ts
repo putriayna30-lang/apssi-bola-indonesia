@@ -33,6 +33,23 @@ export function validateJerseyNumber(num: number | null): string | null {
   return null;
 }
 
+export function maskMinorName(fullName: string): string {
+  return fullName
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => `${part[0]?.toLocaleUpperCase("id-ID") ?? ""}.`)
+    .join(" ");
+}
+
+export function canApproveRegistration({ isMinor, guardianVerified }: { isMinor: boolean; guardianVerified: boolean }): boolean {
+  return !isMinor || guardianVerified;
+}
+
+export function validateRejectionReason(text: string): string | null {
+  return text.trim().length >= 10 ? null : "Alasan penolakan wajib minimal 10 karakter.";
+}
+
 export function validatePlayerPosition(position: string): string | null {
   return (["GK", "DF", "MF", "FW"] as readonly string[]).includes(position)
     ? null

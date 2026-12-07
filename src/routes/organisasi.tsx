@@ -1,16 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Building2, MapPin } from "lucide-react";
+import { useState } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/AppShell";
 import { orgKindLabel } from "@/lib/labels";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+const rpcClient = supabase as unknown as SupabaseClient;
 
 const teamsQuery = queryOptions({
   queryKey: ["public-active-teams"],
   queryFn: async () => {
     const { data, error } = await supabase
       .from("teams")
-      .select("id,organization_id,name,gender,age_categories(code,name),player_registrations(status)")
+      .select("id,organization_id,name,gender,age_categories(code,name)")
       .eq("is_active", true)
       .order("name");
     if (error) throw error;
@@ -51,6 +56,16 @@ export const Route = createFileRoute("/organisasi")({
 function Orgs() {
   const { data } = useSuspenseQuery(orgsQuery);
   const { data: teams } = useSuspenseQuery(teamsQuery);
+  const [selectedTeam, setSelectedTeam] = useState<{ id: string; name: string; categoryCode: string } | null>(null);
+  const roster = useQuery({
+    queryKey: ["team-roster", selectedTeam?.id],
+    enabled: Boolean(selectedTeam),
+    queryFn: async () => {
+      const { data: rows, error } = await rpcClient.rpc("get_public_team_roster", { _team_id: selectedTeam!.id });
+      if (error) throw error;
+      return (rows ?? []) as Array<{ jersey_number: number | null; position: string | null; display_name: string }>;
+    },
+  });
   return (
     <div>
       <PageHeader title="Organisasi" subtitle="Direktori publik Sulawesi Selatan" />
@@ -77,11 +92,16 @@ function Orgs() {
                   ) : (
                     <ul className="mt-2 space-y-1.5">
                       {teams.filter((team) => team.organization_id === o.id).map((team) => {
-                        const rosterCount = team.player_registrations?.filter((registration) => registration.status === "approved").length ?? 0;
                         return (
-                          <li key={team.id} className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs">
-                            <span><strong>{team.age_categories?.code}</strong> · {team.name}</span>
-                            <span className="shrink-0 font-semibold text-muted-foreground">{rosterCount} pemain</span>
+                          <li key={team.id}>
+                            <button
+                              type="button"
+                              className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-left text-xs hover:bg-muted"
+                              onClick={() => setSelectedTeam({ id: team.id, name: team.name, categoryCode: team.age_categories?.code ?? "Kategori" })}
+                            >
+                              <span><strong>{team.age_categories?.code}</strong> · {team.name}</span>
+                              <span className="shrink-0 font-semibold text-primary">Lihat roster</span>
+                            </button>
                           </li>
                         );
                       })}
@@ -93,6 +113,35 @@ function Orgs() {
           </li>
         ))}
       </ul>
+      <Dialog open={Boolean(selectedTeam)} onOpenChange={(open) => { if (!open) setSelectedTeam(null); }}>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Roster {selectedTeam?.name} · {selectedTeam?.categoryCode}</DialogTitle>
+            <DialogDescription>Daftar pemain yang telah disetujui untuk tim ini.</DialogDescription>
+          </DialogHeader>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead><tr className="border-b text-xs text-muted-foreground"><th className="py-2 pr-3">No</th><th className="py-2 pr-3">Pemain</th><th className="py-2">Posisi</th></tr></thead>
+              <tbody>
+                {roster.isPending ? (
+                  <tr><td colSpan={3} className="py-8 text-center text-muted-foreground">Memuat roster...</td></tr>
+                ) : roster.isError ? (
+                  <tr><td colSpan={3} className="py-8 text-center text-destructive">Roster belum dapat dimuat.</td></tr>
+                ) : roster.data?.length === 0 ? (
+                  <tr><td colSpan={3} className="py-8 text-center text-muted-foreground">Belum ada pemain terdaftar.</td></tr>
+                ) : roster.data?.map((row, index) => (
+                  <tr key={`${row.jersey_number}-${index}`} className="border-b last:border-0">
+                    <td className="py-2 pr-3 font-mono">{row.jersey_number ?? "-"}</td>
+                    <td className="py-2 pr-3 font-medium">{row.display_name}</td>
+                    <td className="py-2">{row.position ?? "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-muted-foreground">Nama atlet di bawah 18 tahun disamarkan sesuai kebijakan perlindungan anak.</p>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
