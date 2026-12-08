@@ -1,4 +1,6 @@
-import type { AppRole } from "@/integrations/supabase/types";
+import type { Database } from "@/integrations/supabase/types";
+
+type AppRole = Database["public"]["Enums"]["app_role"];
 
 export type OnboardingPersona = "player" | "parent_guardian" | "club_manager" | "coach" | "referee";
 
