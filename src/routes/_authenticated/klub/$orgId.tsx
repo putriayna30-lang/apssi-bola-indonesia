@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
-import { ArrowLeft, Award, FileDown, LoaderCircle, RefreshCw, ShieldAlert, UserCheck, UserX } from "lucide-react";
+import { ArrowLeft, Award, FileDown, LoaderCircle, RefreshCw, ShieldAlert, Trophy, UserCheck, UserX } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -20,6 +20,7 @@ import { canApproveRegistration, canReleaseRegistration, validateJerseyNumber, v
 import { canApproveTransfer, canCancelTransfer, formatMovementBadge, validateTransferDates } from "@/lib/player-transfer";
 import { exportTransferRecommendationPdf } from "@/lib/transfer-pdf-export";
 import { canAssignHeadCoach, formatCoachLicenseLabel } from "@/lib/coach-management";
+import { formatCompetitionTeamStatus, isCoachLicenseEligible } from "@/lib/competition-management";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 const searchSchema = z.object({
@@ -69,6 +70,40 @@ type TransferQueueRow = {
   applicant_notes: string | null;
   origin_notes: string | null;
   created_at: string;
+};
+
+type OpenCompetitionRow = {
+  competition_id: string;
+  competition_name: string;
+  season: string;
+  organizer_name: string;
+  organizer_kind: string;
+  age_category_code: string;
+  age_category_name: string;
+  format: string;
+  min_coach_license: string | null;
+  max_squad_size: number;
+  min_squad_size: number;
+  registration_start_date: string;
+  registration_end_date: string;
+  start_date: string;
+  end_date: string | null;
+  venue: string | null;
+  city_regency: string | null;
+  status: string;
+  eligible_teams_count: number;
+  registered_teams_count: number;
+};
+
+type RegisteredCompetitionRow = {
+  id: string;
+  status: "pending" | "approved" | "rejected" | "withdrawn";
+  rejection_reason: string | null;
+  group_name: string | null;
+  notes: string | null;
+  created_at: string;
+  competition: { name: string; registration_end_date: string; start_date: string; venue: string | null } | null;
+  team: { name: string; age_categories: { code: string; name: string } | null } | null;
 };
 
 type TransferLookupRow = {
@@ -125,6 +160,40 @@ const teamsQuery = (orgId: string) => ({
   },
 });
 
+const openCompetitionsQuery = (orgId: string) => ({
+  queryKey: ["club-open-competitions", orgId],
+  queryFn: async (): Promise<OpenCompetitionRow[]> => {
+    const { data, error } = await rpcClient.rpc("get_open_competitions_for_club", { _organization_id: orgId });
+    if (error) throw error;
+    return (data ?? []) as OpenCompetitionRow[];
+  },
+});
+
+const registeredCompetitionsQuery = (orgId: string) => ({
+  queryKey: ["club-registered-competitions", orgId],
+  queryFn: async (): Promise<RegisteredCompetitionRow[]> => {
+    const { data, error } = await rpcClient
+      .from("competition_teams")
+      .select("id,status,rejection_reason,group_name,notes,created_at,competition:competitions(name,registration_end_date,start_date,venue),team:teams(name,age_categories(code,name))")
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return (data ?? []) as RegisteredCompetitionRow[];
+  },
+});
+
+const competitionCoachLicensesQuery = (userIds: string[]) => ({
+  queryKey: ["competition-coach-licenses", userIds],
+  enabled: userIds.length > 0,
+  queryFn: async () => {
+    const { data, error } = await rpcClient
+      .from("coaches")
+      .select("user_id,status,highest_license")
+      .in("user_id", userIds);
+    if (error) throw error;
+    return data ?? [];
+  },
+});
+
 const ageCategoriesQuery = {
   queryKey: ["club-age-categories"],
   queryFn: async () => {
@@ -157,7 +226,13 @@ function ClubOrganizationPortal() {
   const queue = useQuery(queueQuery(orgId));
   const teams = useQuery(teamsQuery(orgId));
   const ageCategories = useQuery(ageCategoriesQuery);
-  const [portalTab, setPortalTab] = useState<"roster" | "transfers">("roster");
+  const [portalTab, setPortalTab] = useState<"roster" | "transfers" | "competitions">("roster");
+  const openCompetitions = useQuery({ ...openCompetitionsQuery(orgId), enabled: portalTab === "competitions" });
+  const registeredCompetitions = useQuery({ ...registeredCompetitionsQuery(orgId), enabled: portalTab === "competitions" });
+  const [competitionDialogOpen, setCompetitionDialogOpen] = useState(false);
+  const [selectedCompetitionId, setSelectedCompetitionId] = useState("");
+  const [selectedCompetitionTeamId, setSelectedCompetitionTeamId] = useState("");
+  const [competitionNotes, setCompetitionNotes] = useState("");
   const [transferScope, setTransferScope] = useState<"incoming" | "outgoing">("incoming");
   const transferQueue = useQuery({ ...transferQueueQuery(orgId, transferScope), enabled: portalTab === "transfers" });
   const [selected, setSelected] = useState<QueueRow | null>(null);
@@ -190,6 +265,8 @@ function ClubOrganizationPortal() {
   const [originNotes, setOriginNotes] = useState("");
   const [selectedCancelTransfer, setSelectedCancelTransfer] = useState<TransferQueueRow | null>(null);
   const [cancelReason, setCancelReason] = useState("");
+  const headCoachIds = [...new Set((teams.data ?? []).map((team: any) => team.head_coach_user_id).filter(Boolean))] as string[];
+  const competitionCoachLicenses = useQuery(competitionCoachLicensesQuery(headCoachIds));
 
   function updateSearch(next: { status?: "pending" | "approved" | "rejected" | "released"; team?: string; category?: string }) {
     void navigate({
@@ -458,6 +535,31 @@ function ClubOrganizationPortal() {
     assignCoachMutation.mutate({ teamId, coachUserId: null });
   };
 
+  const registerCompetitionTeam = useMutation({
+    mutationFn: async () => {
+      if (!selectedCompetitionId) throw new Error("Pilih kompetisi terbuka.");
+      if (!selectedCompetitionTeamId) throw new Error("Pilih tim SSB/Akademi.");
+      const { error } = await rpcClient.rpc("register_team_to_competition", {
+        _competition_id: selectedCompetitionId,
+        _team_id: selectedCompetitionTeamId,
+        _notes: competitionNotes.trim() || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      toast.success("Tim berhasil didaftarkan ke turnamen.");
+      setCompetitionDialogOpen(false);
+      setSelectedCompetitionId("");
+      setSelectedCompetitionTeamId("");
+      setCompetitionNotes("");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["club-open-competitions", orgId] }),
+        queryClient.invalidateQueries({ queryKey: ["club-registered-competitions", orgId] }),
+      ]);
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Pendaftaran tim gagal dikirim."),
+  });
+
   const filteredRows = (queue.data ?? []).filter((row) =>
     row.status === status
     && (!team || row.team_id === team)
@@ -473,6 +575,21 @@ function ClubOrganizationPortal() {
   ).values()];
   const transferPlayer = lookupRows[0];
   const destinationTeams = teams.data ?? [];
+  const selectedCompetitionTeam = (teams.data ?? []).find((team: any) => team.id === selectedCompetitionTeamId);
+  const selectedCompetition = (openCompetitions.data ?? []).find((competition) => competition.competition_id === selectedCompetitionId);
+  const selectedTeamCoach = competitionCoachLicenses.data?.find((coach: any) => coach.user_id === selectedCompetitionTeam?.head_coach_user_id);
+  const selectedTeamCategory = Array.isArray(selectedCompetitionTeam?.age_categories)
+    ? selectedCompetitionTeam.age_categories[0]
+    : selectedCompetitionTeam?.age_categories;
+  const coachEligibility = isCoachLicenseEligible(
+    selectedTeamCoach?.status === "verified" ? selectedTeamCoach.highest_license : null,
+    selectedCompetition?.min_coach_license,
+  );
+  const categoryMismatch = Boolean(selectedCompetition && selectedTeamCategory && selectedTeamCategory.code !== selectedCompetition.age_category_code);
+  const competitionBlocked = !selectedCompetitionTeam || !selectedCompetition
+    || !selectedCompetitionTeam.head_coach_user_id
+    || categoryMismatch
+    || !coachEligibility.eligible;
 
   return (
     <div>
@@ -488,6 +605,9 @@ function ClubOrganizationPortal() {
           </Button>
           <Button type="button" variant={portalTab === "transfers" ? "default" : "outline"} role="tab" aria-selected={portalTab === "transfers"} onClick={() => setPortalTab("transfers")}>
             Transfer &amp; Peminjaman
+          </Button>
+          <Button type="button" variant={portalTab === "competitions" ? "default" : "outline"} role="tab" aria-selected={portalTab === "competitions"} onClick={() => setPortalTab("competitions")}>
+            Turnamen &amp; Kompetisi
           </Button>
         </div>
 
@@ -606,7 +726,7 @@ function ClubOrganizationPortal() {
           </ul>
         )}
           </>
-        ) : (
+        ) : portalTab === "transfers" ? (
           <section className="space-y-4" aria-label="Transfer dan peminjaman pemain">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex gap-2" role="tablist" aria-label="Arah permohonan transfer">
@@ -761,8 +881,104 @@ function ClubOrganizationPortal() {
               </ul>
             )}
           </section>
+        ) : (
+          <section className="space-y-4" aria-label="Turnamen dan kompetisi">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="font-semibold">Pendaftaran Turnamen</p>
+                <p className="text-xs text-muted-foreground">Daftarkan tim SSB/Akademi ke kompetisi terbuka.</p>
+              </div>
+              <Button type="button" onClick={() => { setSelectedCompetitionId(""); setSelectedCompetitionTeamId(""); setCompetitionNotes(""); setCompetitionDialogOpen(true); }}>
+                <Trophy className="mr-1.5 size-4" aria-hidden /> + Daftarkan Tim ke Turnamen
+              </Button>
+            </div>
+
+            {registeredCompetitions.isPending ? (
+              <p className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" aria-hidden /> Memuat riwayat kompetisi...</p>
+            ) : registeredCompetitions.isError ? (
+              <Alert variant="destructive"><ShieldAlert className="size-4" /><AlertTitle>Riwayat tidak tersedia</AlertTitle><AlertDescription>{registeredCompetitions.error.message}</AlertDescription></Alert>
+            ) : !registeredCompetitions.data?.length ? (
+              <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Belum ada tim yang didaftarkan ke turnamen.</div>
+            ) : (
+              <ul className="space-y-3">
+                {registeredCompetitions.data.map((row) => {
+                  const competition = Array.isArray(row.competition) ? row.competition[0] : row.competition;
+                  const team = Array.isArray(row.team) ? row.team[0] : row.team;
+                  const teamCategory = Array.isArray(team?.age_categories) ? team.age_categories[0] : team?.age_categories;
+                  const statusColor = row.status === "approved" ? "border-emerald-300 bg-emerald-100 text-emerald-900" : row.status === "rejected" ? "border-red-300 bg-red-100 text-red-900" : "border-orange-300 bg-orange-100 text-orange-900";
+                  return (
+                    <li key={row.id} className="space-y-2 rounded-lg border bg-card p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div><p className="font-semibold">{competition?.name ?? "Kompetisi"}</p><p className="text-xs text-muted-foreground">{team?.name ?? "Tim"}{teamCategory?.code ? ` · ${teamCategory.code}` : ""}</p></div>
+                        <Badge variant="outline" className={statusColor}>{formatCompetitionTeamStatus(row.status)}</Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">Mulai {competition?.start_date ? new Date(`${competition.start_date}T00:00:00`).toLocaleDateString("id-ID") : "-"} · Pendaftaran s/d {competition?.registration_end_date ? new Date(`${competition.registration_end_date}T00:00:00`).toLocaleDateString("id-ID") : "-"}</p>
+                      {row.group_name ? <p className="text-xs">Grup: <span className="font-semibold">{row.group_name}</span></p> : null}
+                      {row.status === "rejected" && row.rejection_reason ? <div className="rounded-md bg-destructive/10 p-2.5 text-xs text-destructive"><span className="font-semibold">Alasan Penolakan:</span> {row.rejection_reason}</div> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         )}
       </div>
+
+      <Dialog open={competitionDialogOpen} onOpenChange={setCompetitionDialogOpen}>
+        <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Daftarkan Tim ke Turnamen</DialogTitle>
+            <DialogDescription>Pilih kompetisi terbuka dan tim yang memenuhi kategori serta standar pelatih.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Kompetisi terbuka</Label>
+              <Select value={selectedCompetitionId} onValueChange={(value) => { setSelectedCompetitionId(value); setSelectedCompetitionTeamId(""); }}>
+                <SelectTrigger><SelectValue placeholder="Pilih kompetisi" /></SelectTrigger>
+                <SelectContent>
+                  {(openCompetitions.data ?? []).map((competition) => (
+                    <SelectItem key={competition.competition_id} value={competition.competition_id}>{competition.competition_name} · {competition.age_category_code}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Tim SSB/Akademi</Label>
+              <Select value={selectedCompetitionTeamId} onValueChange={setSelectedCompetitionTeamId}>
+                <SelectTrigger><SelectValue placeholder="Pilih tim" /></SelectTrigger>
+                <SelectContent>
+                  {(teams.data ?? [])
+                    .filter((team: any) => {
+                      const category = Array.isArray(team.age_categories) ? team.age_categories[0] : team.age_categories;
+                      return !selectedCompetition || !category || category.code === selectedCompetition.age_category_code;
+                    })
+                    .map((team: any) => <SelectItem key={team.id} value={team.id}>{team.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {selectedCompetitionTeam && selectedCompetition ? (
+              <div className="space-y-2">
+                {categoryMismatch ? <Alert variant="destructive"><ShieldAlert className="size-4" /><AlertTitle>Kategori usia tidak cocok</AlertTitle><AlertDescription>Tim {selectedTeamCategory?.code} tidak dapat mendaftar ke kompetisi {selectedCompetition.age_category_code}.</AlertDescription></Alert> : null}
+                {!selectedCompetitionTeam.head_coach_user_id ? <Alert className="border-orange-300 bg-orange-50"><ShieldAlert className="size-4 text-orange-700" /><AlertTitle className="text-orange-900">Pelatih kepala belum ditetapkan</AlertTitle><AlertDescription className="text-orange-800">Tunjuk pelatih kepala terverifikasi sebelum mendaftarkan tim.</AlertDescription></Alert> : null}
+                {selectedCompetitionTeam.head_coach_user_id && selectedCompetition.min_coach_license && !coachEligibility.eligible ? <Alert className="border-orange-300 bg-orange-50"><ShieldAlert className="size-4 text-orange-700" /><AlertTitle className="text-orange-900">Lisensi pelatih belum memenuhi</AlertTitle><AlertDescription className="text-orange-800">{coachEligibility.message}</AlertDescription></Alert> : null}
+                {!competitionBlocked ? <Alert className="border-emerald-300 bg-emerald-50"><UserCheck className="size-4 text-emerald-700" /><AlertTitle className="text-emerald-900">Tim memenuhi syarat</AlertTitle><AlertDescription className="text-emerald-800">Kategori usia dan integritas pelatih sesuai standar kompetisi.</AlertDescription></Alert> : null}
+              </div>
+            ) : null}
+
+            <div className="space-y-2">
+              <Label htmlFor="competition-notes">Catatan pendaftaran (opsional)</Label>
+              <Textarea id="competition-notes" value={competitionNotes} onChange={(event) => setCompetitionNotes(event.target.value)} maxLength={500} placeholder="Informasi tambahan untuk panitia penyelenggara" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setCompetitionDialogOpen(false)}>Batal</Button>
+            <Button type="button" disabled={competitionBlocked || registerCompetitionTeam.isPending} onClick={() => registerCompetitionTeam.mutate()}>
+              {registerCompetitionTeam.isPending ? "Mengirim..." : "Daftarkan Tim"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
         <DialogContent>

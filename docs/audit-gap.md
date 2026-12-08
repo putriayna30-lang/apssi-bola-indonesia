@@ -19,7 +19,7 @@
 | Club                            | 95%    | teams, age_categories, antrean registrasi, portal klub, isolasi organisasi, roster publik, dan portal transfer tersedia |
 | Coach (APSSI)                   | 95%    | coaches, coach_licenses, experiences, education_records, verifikasi lisensi, penunjukan pelatih kepala, dan direktori publik tersedia |
 | Referee (PSSI)                  | 0%     | referees, referee_licenses, referee_assignments                                                             |
-| Competition & Match             | 0%     | competitions, competition_teams, rules, matches, officials, events, reports, results                        |
+| Competition & Match             | 35%    | Sprint 14 (Fondasi & Pendaftaran Tim)                                                                        |
 | Development / Education         | 0%     | training_sessions, attendance, assessments, scouting, courses, certificates                                 |
 | Venue / Finance / Communication | 0%     | venues, invoices, payments, announcements, notifications                                                    |
 | Intelligence                    | 0%     | statistic_snapshots, analytics_reports                                                                      |
@@ -34,6 +34,15 @@
 - [ ] F5 Kompetisi & pertandingan (validasi pemain via Football ID).
 - [ ] F6 Training, education, venue, finance, komunikasi, analitik.
 - [ ] Tiap fase: test RLS persona (player, guardian, coach, admin PSSI, admin APSSI, anon).
+
+## Sprint 14 — Fondasi Kompetisi & Pendaftaran Tim SSB
+
+- [x] Tabel `competitions` dan `competition_teams` terpasang dengan format turnamen, batasan tanggal, dan batasan kuota skuad.
+- [x] RPC `create_competition` terpasang dengan validasi wewenang panitia penyelenggara terafiliasi.
+- [x] RPC `register_team_to_competition` memvalidasi keselarasan kategori umur, keharusan Pelatih Kepala berlisensi APSSI, dan anti-duplikasi pendaftaran tim.
+- [x] RPC `review_competition_team` menyediakan alur persetujuan/penolakan dan pembagian grup kompetisi oleh panitia resmi.
+- [x] Antarmuka pendaftaran turnamen dan pemantauan status seleksi terpasang di Portal Pengelola Klub.
+- [x] Unit test Vitest dan skrip pgTAP Sprint 14 tersedia dan lulus verifikasi.
 
 ## Keputusan Sprint 2
 
