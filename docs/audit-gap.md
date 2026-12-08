@@ -88,6 +88,13 @@
 - [x] Layout PDF DSP memakai tinggi baris dinamis dan dipadatkan agar komponen utama muat dalam satu halaman A4.
 - [x] Skrip pgTAP dan unit test payload Sprint 17.1 ditambahkan.
 
+## Sprint 17.2 — Penyempurnaan TypeScript & Navigasi Admin
+
+- [x] Query identitas `src/lib/me.ts` menyertakan `id` organisasi (`organizations(id,name,kind)`).
+- [x] Filter jenis organisasi panitia diselaraskan dengan enum huruf kecil (`pssi`, `apssi`, `eo`).
+- [x] Seluruh error kompilasi TypeScript (`exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`, `noImplicitReturns`, button size variant) terselesaikan.
+- [x] Banner navigasi silang terhubung 3 arah di antara `/admin/verifikasi`, `/admin/pelatih`, dan `/admin/kompetisi`.
+
 ## Keputusan Sprint 2
 
 - Approval verifikasi identitas diarahkan ke scope `platform` sampai pemetaan petugas PSSI/APSSI per kabupaten/kota ditetapkan. RPC menentukan scope di server; pemohon tidak dapat memilih atau memperluas kewenangan.

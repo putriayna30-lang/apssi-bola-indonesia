@@ -1153,7 +1153,10 @@ function ClubOrganizationPortal() {
               </div>
             )}
           </div>
-          <DialogFooter><Button type="button" variant="outline" onClick={() => setMatchDspDialogOpen(false)}>Batal</Button><Button type="button" variant="outline" size="sm" disabled={!selectedMatchId} onClick={async () => { const { data, error } = await rpcClient.rpc("get_match_dsp_print_data", { _match_id:selectedMatchId, _competition_team_id:selectedCompetitionTeamRegistrationId }); if (error || !data) return toast.error("Data DSP belum lengkap untuk dicetak."); await exportMatchDspOfficialPdf(buildMatchDspPrintPayload(data, selectedCompetitionTeamRegistrationId) as any); }}><FileDown className="mr-1.5 size-4" />Cetak Form DSP Resmi (PDF)</Button><Button type="button" disabled={!dspValidation.isValid || !selectedMatchId || submitMatchDsp.isPending} onClick={() => submitMatchDsp.mutate()}>{submitMatchDsp.isPending ? "Mengirim..." : "Kirimkan DSP Resmi"}</Button></DialogFooter>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setMatchDspDialogOpen(false)}>Batal</Button><Button type="button" variant="outline" size="sm" disabled={!selectedMatchId} onClick={async () => { const { data, error } = await rpcClient.rpc("get_match_dsp_print_data", { _match_id:selectedMatchId, _competition_team_id:selectedCompetitionTeamRegistrationId }); if (error || !data) {
+    toast.error("Data DSP belum lengkap untuk dicetak.");
+    return;
+} await exportMatchDspOfficialPdf(buildMatchDspPrintPayload(data, selectedCompetitionTeamRegistrationId) as any); }}><FileDown className="mr-1.5 size-4" />Cetak Form DSP Resmi (PDF)</Button><Button type="button" disabled={!dspValidation.isValid || !selectedMatchId || submitMatchDsp.isPending} onClick={() => submitMatchDsp.mutate()}>{submitMatchDsp.isPending ? "Mengirim..." : "Kirimkan DSP Resmi"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 

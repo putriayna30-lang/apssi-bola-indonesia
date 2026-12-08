@@ -12,7 +12,7 @@ export const myIdentityQuery = queryOptions({
       supabase.from("football_ids").select("code,status,issued_at").eq("user_id", uid).maybeSingle(),
       supabase.from("identity_verifications").select("status,verified_at,birth_date").eq("user_id", uid).eq("status", "verified").order("verified_at", { ascending: false }).limit(1).maybeSingle(),
       supabase.from("user_roles").select("role").eq("user_id", uid),
-      supabase.from("organization_memberships").select("id,status,position,organizations(name,kind)").eq("user_id", uid),
+      supabase.from("organization_memberships").select("id,status,position,organizations(id,name,kind)").eq("user_id", uid),
     ]);
     if (profile.error) throw profile.error;
     if (fid.error) throw fid.error;

@@ -123,6 +123,15 @@ function AdminPelatihPage() {
     <div className="p-4">
       <PageHeader title="Verifikasi Lisensi APSSI" subtitle="Portal Peninjauan Sertifikat Kepelatihan Sulsel" />
 
+      <div className="mt-3 flex flex-wrap gap-2 text-xs">
+        <Button asChild variant="outline" size="sm" className="h-7 gap-1">
+          <Link to="/admin/verifikasi">← Portal Verifikasi Identitas</Link>
+        </Button>
+        <Button asChild variant="outline" size="sm" className="h-7 gap-1">
+          <Link to="/admin/kompetisi">Portal Panitia Turnamen →</Link>
+        </Button>
+      </div>
+
       <div className="mt-4 flex gap-1 rounded-lg bg-muted p-1 text-xs">
         {(["pending", "verified", "rejected"] as const).map((tab) => (
           <button key={tab} type="button" onClick={() => setActiveTab(tab)} className={`flex-1 rounded-md py-1.5 font-medium transition-colors ${activeTab === tab ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>

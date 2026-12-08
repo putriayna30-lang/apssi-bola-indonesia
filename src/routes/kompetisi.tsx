@@ -17,13 +17,20 @@ import { toast } from "sonner";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
-type MatchCenterSearch = { competitionId?: string; matchId?: string };
+type MatchCenterSearch = {
+  competitionId?: string | undefined;
+  matchId?: string | undefined;
+};
 
 export const Route = createFileRoute("/kompetisi")({
-  validateSearch: (search: Record<string, unknown>): MatchCenterSearch => ({
-    competitionId: typeof search.competitionId === "string" ? search.competitionId : undefined,
-    matchId: typeof search.matchId === "string" ? search.matchId : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): MatchCenterSearch => {
+    const rawComp = search["competitionId"];
+    const rawMatch = search["matchId"];
+    return {
+      competitionId: typeof rawComp === "string" ? rawComp : undefined,
+      matchId: typeof rawMatch === "string" ? rawMatch : undefined,
+    };
+  },
   component: MatchCenter,
   head: () => ({ meta: [{ title: "Pusat Pertandingan & Klasemen - APSSI-BolaID" }] }),
 });
@@ -151,7 +158,36 @@ function MatchCenter() {
               <section><p className="font-semibold">Linimasa</p>{detail.data.events?.length ? <ul className="mt-2 space-y-2">{detail.data.events.map((event:any) => <li key={event.id} className="rounded bg-muted/40 p-2 text-xs"><strong>{event.minute}'</strong> · #{event.jersey_number} {event.player_name}{event.notes ? ` (${event.notes})` : ""} · {formatMatchEvent(event.event_type)}</li>)}</ul> : <p className="mt-2 text-xs text-muted-foreground">Belum ada kejadian tercatat.</p>}</section>
             </div>
           ) : <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground"><ShieldAlert className="mx-auto mb-2 size-5" />Detail tidak tersedia.</p>}
-          <DialogFooter><div className="flex w-full flex-wrap gap-2">{detail.data ? (["home","away"] as const).map((side) => { const teamId = detail.data.match[`${side}_team_id`]; const teamName = detail.data.match[`${side}_team_name`]; return <Button key={side} type="button" variant="outline" size="sm" onClick={async () => { const { data: payload, error } = await rpcClient.rpc("get_match_dsp_print_data", { _match_id:selectedMatchId, _competition_team_id:teamId }); if (error || !payload) return toast.error("Data DSP belum lengkap untuk dicetak."); await exportMatchDspOfficialPdf(buildMatchDspPrintPayload(payload, teamId) as any); }}><FileDown className="mr-1 size-4" />Unduh DSP {teamName}</Button>; }) : null}<Button type="button" variant="outline" onClick={() => setDetailOpen(false)}>Tutup</Button></div></DialogFooter>
+          <DialogFooter>
+            <div className="flex w-full flex-wrap gap-2">
+              {detail.data ? (["home", "away"] as const).map((side) => {
+                const teamId = detail.data.match[`${side}_team_id`];
+                const teamName = detail.data.match[`${side}_team_name`];
+                return (
+                  <Button
+                    key={side}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      const { data: payload, error } = await rpcClient.rpc("get_match_dsp_print_data", {
+                        _match_id: selectedMatchId,
+                        _competition_team_id: teamId,
+                      });
+                      if (error || !payload) {
+                        toast.error("Data DSP belum lengkap untuk dicetak.");
+                        return;
+                      }
+                      await exportMatchDspOfficialPdf(buildMatchDspPrintPayload(payload, teamId) as any);
+                    }}
+                  >
+                    <FileDown className="mr-1 size-4" />Unduh DSP {teamName}
+                  </Button>
+                );
+              }) : null}
+              <Button type="button" variant="outline" onClick={() => setDetailOpen(false)}>Tutup</Button>
+            </div>
+          </DialogFooter>
         </DialogContent>
 </Dialog>
     </div>
