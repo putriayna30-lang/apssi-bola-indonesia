@@ -18,6 +18,7 @@ import { Route as VerifikasiRouteImport } from './routes/verifikasi'
 import { Route as AuthenticatedFootballIdRouteImport } from './routes/_authenticated/football-id'
 import { Route as AuthenticatedProfilRouteImport } from './routes/_authenticated/profil'
 import { Route as AuthenticatedVerifikasiIdentitasRouteImport } from './routes/_authenticated/verifikasi-identitas'
+import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminKompetisiRouteImport } from './routes/_authenticated/admin/kompetisi'
 import { Route as AuthenticatedAdminPelatihRouteImport } from './routes/_authenticated/admin/pelatih'
 import { Route as AuthenticatedAdminVerifikasiRouteImport } from './routes/_authenticated/admin/verifikasi'
@@ -69,6 +70,11 @@ const AuthenticatedVerifikasiIdentitasRoute =
     path: '/verifikasi-identitas',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAdminKompetisiRoute =
   AuthenticatedAdminKompetisiRouteImport.update({
     id: '/admin/kompetisi',
@@ -111,6 +117,7 @@ export interface FileRoutesByFullPath {
   '/admin/pelatih': typeof AuthenticatedAdminPelatihRoute
   '/admin/verifikasi': typeof AuthenticatedAdminVerifikasiRoute
   '/klub/$orgId': typeof AuthenticatedKlubOrgIdRoute
+  '/admin/': typeof AuthenticatedAdminIndexRoute
   '/klub/': typeof AuthenticatedKlubIndexRoute
 }
 export interface FileRoutesByTo {
@@ -126,6 +133,7 @@ export interface FileRoutesByTo {
   '/admin/pelatih': typeof AuthenticatedAdminPelatihRoute
   '/admin/verifikasi': typeof AuthenticatedAdminVerifikasiRoute
   '/klub/$orgId': typeof AuthenticatedKlubOrgIdRoute
+  '/admin': typeof AuthenticatedAdminIndexRoute
   '/klub': typeof AuthenticatedKlubIndexRoute
 }
 export interface FileRoutesById {
@@ -143,6 +151,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/pelatih': typeof AuthenticatedAdminPelatihRoute
   '/_authenticated/admin/verifikasi': typeof AuthenticatedAdminVerifikasiRoute
   '/_authenticated/klub/$orgId': typeof AuthenticatedKlubOrgIdRoute
+  '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/klub/': typeof AuthenticatedKlubIndexRoute
 }
 export interface FileRouteTypes {
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/admin/pelatih'
     | '/admin/verifikasi'
     | '/klub/$orgId'
+    | '/admin/'
     | '/klub/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
     | '/admin/pelatih'
     | '/admin/verifikasi'
     | '/klub/$orgId'
+    | '/admin'
     | '/klub'
   id:
     | '__root__'
@@ -191,6 +202,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/pelatih'
     | '/_authenticated/admin/verifikasi'
     | '/_authenticated/klub/$orgId'
+    | '/_authenticated/admin/'
     | '/_authenticated/klub/'
   fileRoutesById: FileRoutesById
 }
@@ -268,6 +280,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVerifikasiIdentitasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/': {
+      id: '/_authenticated/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/kompetisi': {
       id: '/_authenticated/admin/kompetisi'
       path: '/admin/kompetisi'
@@ -314,6 +333,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminPelatihRoute: typeof AuthenticatedAdminPelatihRoute
   AuthenticatedAdminVerifikasiRoute: typeof AuthenticatedAdminVerifikasiRoute
   AuthenticatedKlubOrgIdRoute: typeof AuthenticatedKlubOrgIdRoute
+  AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedKlubIndexRoute: typeof AuthenticatedKlubIndexRoute
 }
 
@@ -325,6 +345,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminPelatihRoute: AuthenticatedAdminPelatihRoute,
   AuthenticatedAdminVerifikasiRoute: AuthenticatedAdminVerifikasiRoute,
   AuthenticatedKlubOrgIdRoute: AuthenticatedKlubOrgIdRoute,
+  AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
   AuthenticatedKlubIndexRoute: AuthenticatedKlubIndexRoute,
 }
 

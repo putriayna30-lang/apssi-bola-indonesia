@@ -587,6 +587,12 @@ function Profile() {
         <Link to="/verifikasi-identitas" className="flex min-h-12 items-center justify-between rounded-xl border bg-card px-4 text-sm font-semibold text-foreground">
           Verifikasi identitas <span aria-hidden className="text-accent">→</span>
         </Link>
+        {data.roles.includes("platform_super_admin") ? (
+          <Link to="/admin" className="mt-3 flex min-h-12 items-center justify-between rounded-xl border border-primary/25 bg-primary/5 px-4 text-sm font-semibold text-foreground">
+            <span className="flex items-center gap-2"><ShieldCheck className="size-4 text-primary" aria-hidden />Dashboard Utama Super Admin</span>
+            <span aria-hidden className="text-primary">→</span>
+          </Link>
+        ) : null}
         {isReviewAdmin(data.roles) ? (
           <Link to="/admin/verifikasi" className="mt-3 flex min-h-12 items-center justify-between rounded-xl border border-primary/25 bg-primary/5 px-4 text-sm font-semibold text-foreground">
             Portal Admin &amp; Verifikasi ID <span aria-hidden className="text-primary">→</span>
