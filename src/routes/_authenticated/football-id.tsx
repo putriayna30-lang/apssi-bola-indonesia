@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Building2, ChevronRight, Copy, Download, LoaderCircle, Printer, RefreshCw } from "lucide-react";
+import { Building2, ChevronRight, Copy, Download, LoaderCircle, Printer, RefreshCw, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toast } from "sonner";
@@ -125,6 +125,28 @@ function MyId() {
     }
   }
 
+  if (data.roles.length === 0) {
+    return (
+      <div>
+        <PageHeader title="Pendaftaran Peran Sepakbola" subtitle="Langkah 1 dari 2: Tentukan peran operasional Anda." />
+        <div className="mx-auto max-w-md px-5 py-6">
+          <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5 shadow-sm">
+            <div className="flex items-center gap-2"><span className="flex size-7 items-center justify-center rounded-full bg-primary text-xs font-extrabold text-primary-foreground">1</span><h2 className="text-base font-bold text-foreground">Tentukan Peran Utama Anda</h2></div>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Selamat datang di Ekosistem Sepakbola Sulawesi Selatan. Pilih peran Anda untuk menyesuaikan formulir verifikasi dan hak akses fitur.</p>
+            <div className="mt-5 space-y-3">
+              {ONBOARDING_PERSONAS.map((item) => (
+                <button key={item.key} type="button" onClick={() => void handleSelectPersona(item.key)} disabled={submittingPersona} className="flex w-full flex-col items-start justify-between rounded-xl border border-border bg-card p-4 text-left transition hover:border-primary hover:bg-accent/30 focus:outline-none focus:ring-2 focus:ring-primary">
+                  <div className="flex w-full items-center justify-between"><span className="text-[11px] font-bold uppercase tracking-wider text-primary">{item.badge}</span>{submittingPersona && selectedPersona === item.key ? <LoaderCircle className="size-4 animate-spin text-primary" /> : <ChevronRight className="size-4 text-muted-foreground" />}</div>
+                  <h4 className="mt-1 text-sm font-bold text-foreground">{item.title}</h4><p className="mt-1 text-xs text-muted-foreground">{item.description}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   async function copyVerificationLink() {
     if (!fid) return;
     const url = dynamicVerificationUrl ?? staticVerificationUrl;
@@ -140,36 +162,18 @@ function MyId() {
     <div>
       <PageHeader title="Football ID Saya" subtitle="Kartu identitas digital resmi." />
       <div className="px-5 pt-5">
-        {data.roles.length === 0 && (
-          <div className="mb-5 rounded-2xl border border-primary/20 bg-primary/5 p-5 shadow-sm">
-            <div className="flex items-center gap-2">
-              <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">1</span>
-              <h3 className="font-bold text-foreground">Tentukan Peran Utama Anda</h3>
+        {!active || !data.identityVerification?.verified_at ? (
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5 shadow-sm">
+            <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400"><ShieldCheck className="size-5" /><h3 className="text-sm font-bold">Football ID Menunggu Verifikasi</h3></div>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">Kartu Paspor Digital &amp; Barcode Pertandingan hanya akan aktif setelah biodata lengkap dan dokumen identitas diverifikasi oleh Asosiasi.</p>
+            <div className="mt-4 space-y-2 rounded-xl border border-border/80 bg-card p-3 text-xs">
+              <div className="flex items-center justify-between"><span>1. Pemilihan Peran Operasional</span><span className="font-bold text-emerald-600">✓ Selesai</span></div>
+              <div className="flex items-center justify-between"><span>2. Dokumen KTP / Akta Kelahiran</span><span className={data.identityVerification ? "font-bold text-emerald-600" : "font-bold text-amber-600"}>{data.identityVerification ? "✓ Diajukan" : "Belum Diajukan"}</span></div>
+              <div className="flex items-center justify-between"><span>3. Foto Profil &amp; Keabsahan</span><span className={data.profile?.avatar_url ? "font-bold text-emerald-600" : "font-bold text-muted-foreground"}>{data.profile?.avatar_url ? "✓ Lengkap" : "Menunggu"}</span></div>
             </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-              Selamat datang di ekosistem sepakbola Sulawesi Selatan. Pilih peran Anda untuk membuka fitur dan formulir yang sesuai.
-            </p>
-            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {ONBOARDING_PERSONAS.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => void handleSelectPersona(item.key)}
-                  disabled={submittingPersona}
-                  className="flex min-h-28 flex-col items-start justify-between rounded-xl border border-border/80 bg-card p-3.5 text-left transition hover:border-primary/50 hover:bg-accent/50 focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  <div className="flex w-full items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-primary">{item.badge}</span>
-                    {submittingPersona && selectedPersona === item.key ? <LoaderCircle className="size-4 animate-spin text-muted-foreground" /> : <ChevronRight className="size-4 text-muted-foreground" />}
-                  </div>
-                  <h4 className="mt-1 text-sm font-bold text-foreground">{item.title}</h4>
-                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.description}</p>
-                </button>
-              ))}
-            </div>
+            <div className="mt-4 flex flex-col gap-2"><Link to="/verifikasi-identitas" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow hover:bg-primary/90">Lengkapi Verifikasi Identitas Sekarang</Link><Link to="/profil" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted">Buka Profil Saya</Link></div>
           </div>
-        )}
-        {fid ? (
+        ) : fid ? (
           <div className="space-y-4">
             <DigitalFootballCard
               fullName={data.profile?.full_name || "Lengkapi nama Anda"}

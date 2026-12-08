@@ -1473,7 +1473,7 @@ export type Database = {
       select_user_persona: {
         Args: {
           _metadata?: Json
-          _persona: Database["public"]["Enums"]["app_role"]
+          _persona: string
         }
         Returns: Json
       }
