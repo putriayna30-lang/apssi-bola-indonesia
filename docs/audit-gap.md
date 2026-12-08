@@ -19,7 +19,7 @@
 | Club                            | 95%    | teams, age_categories, antrean registrasi, portal klub, isolasi organisasi, roster publik, dan portal transfer tersedia |
 | Coach (APSSI)                   | 95%    | coaches, coach_licenses, experiences, education_records, verifikasi lisensi, penunjukan pelatih kepala, dan direktori publik tersedia |
 | Referee (PSSI)                  | 0%     | referees, referee_licenses, referee_assignments                                                             |
-| Competition & Match             | 65%    | Sprint 15 (Roster Turnamen & Screening Pemain)                                                                |
+| Competition & Match             | 85%    | Sprint 16 (Fixture, Match Center, DSP Dinamis & Klasemen)                                                     |
 | Development / Education         | 0%     | training_sessions, attendance, assessments, scouting, courses, certificates                                 |
 | Venue / Finance / Communication | 0%     | venues, invoices, payments, announcements, notifications                                                    |
 | Intelligence                    | 0%     | statistic_snapshots, analytics_reports                                                                      |
@@ -52,6 +52,14 @@
 - [x] RPC `screen_competition_roster_player` menyediakan validasi keabsahan dokumen oleh panitia penyelenggara.
 - [x] Antarmuka manajemen skuad turnamen dan penambalan isolasi organisasi terpasang di Portal Pengelola Klub.
 - [x] Unit test Vitest dan skrip pgTAP Sprint 15 tersedia dan lulus verifikasi.
+
+## Sprint 16 — Fixtures, Match Center, DSP Dinamis & Klasemen
+
+- [x] Kompetisi mendukung format 5v5, 7v7, 9v9, dan 11v11 beserta durasi dan kuota cadangan.
+- [x] Tabel matches, match_lineups, dan match_events terpasang dengan RLS serta audit skor/kejadian.
+- [x] RPC submit_match_dsp memvalidasi starter, GK, kapten, cadangan, dan screening verified.
+- [x] Match Center publik menyediakan jadwal/hasil, detail DSP, klasemen, dan top scorer.
+- [x] Unit test Vitest dan skrip pgTAP Sprint 16 tersedia.
 
 ## Keputusan Sprint 2
 

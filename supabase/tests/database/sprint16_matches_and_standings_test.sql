@@ -1,0 +1,13 @@
+begin;
+select plan(9);
+select has_table('public','matches','Tabel matches tersedia');
+select has_table('public','match_lineups','Tabel match_lineups tersedia');
+select has_table('public','match_events','Tabel match_events tersedia');
+select has_function('public','submit_match_dsp',array['uuid','uuid','jsonb'],'RPC submit_match_dsp terdaftar');
+select has_function('public','record_match_result',array['uuid','integer','integer','integer','integer','public.match_status','text'],'RPC record_match_result terdaftar');
+select has_function('public','add_match_event',array['uuid','uuid','uuid','public.match_event_type','integer','text'],'RPC add_match_event terdaftar');
+select has_function('public','get_competition_matches',array['uuid'],'RPC get_competition_matches terdaftar');
+select has_function('public','get_competition_standings',array['uuid'],'RPC get_competition_standings terdaftar');
+select has_function('public','get_competition_top_scorers',array['uuid','integer'],'RPC get_competition_top_scorers terdaftar');
+select * from finish();
+rollback;

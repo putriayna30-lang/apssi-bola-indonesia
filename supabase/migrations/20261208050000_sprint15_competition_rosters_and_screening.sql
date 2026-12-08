@@ -206,7 +206,7 @@ revoke all on function public.screen_competition_roster_player(uuid,text,text) f
 grant execute on function public.screen_competition_roster_player(uuid,text,text) to authenticated;
 
 create or replace function public.get_competition_team_roster(_competition_team_id uuid)
-returns table (roster_id uuid, player_id uuid, full_name text, jersey_number integer, position text, roster_source text, birth_date date, player_age integer, football_id_code text, screening_status text, screening_notes text, screened_at timestamptz)
+returns table (roster_id uuid, player_id uuid, full_name text, jersey_number integer, position_name text, roster_source text, birth_date date, player_age integer, football_id_code text, screening_status text, screening_notes text, screened_at timestamptz)
 language sql security definer set search_path = public
 as $$
 	select cr.id, p.id, prof.full_name, cr.jersey_number, cr.position, cr.roster_source::text, iv.birth_date,

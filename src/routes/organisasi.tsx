@@ -1,6 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Award, Building2, GraduationCap, MapPin, Search } from "lucide-react";
+import { Award, Building2, GraduationCap, MapPin, Search, Trophy } from "lucide-react";
 import { useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -97,6 +97,9 @@ function Orgs() {
   return (
     <div>
       <PageHeader title="Organisasi" subtitle="Direktori publik Sulawesi Selatan" />
+      <div className="px-5 pt-4">
+        <Link to="/kompetisi" className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"><Trophy className="size-4" /> Buka Pusat Pertandingan &amp; Klasemen</Link>
+      </div>
       <div className="px-5 pt-5">
         <div className="grid grid-cols-2 rounded-lg bg-muted p-1 text-xs" role="tablist" aria-label="Direktori publik">
           <button type="button" role="tab" aria-selected={activeDirectoryTab === "orgs"} onClick={() => setActiveDirectoryTab("orgs")} className={`rounded-md px-3 py-2 font-semibold ${activeDirectoryTab === "orgs" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>

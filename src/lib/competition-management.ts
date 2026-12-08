@@ -124,6 +124,44 @@ export function validatePlayerAgeEligibility(birthDateStr: string, compStartDate
   return { eligible: true, age, message: `Usia memenuhi syarat (${age} thn).` };
 }
 
+export type MatchStatus = "scheduled" | "in_progress" | "completed" | "postponed" | "cancelled";
+export type MatchEventType = "goal" | "penalty_goal" | "own_goal" | "yellow_card" | "red_card" | "substitution_in" | "substitution_out";
+export type MatchPlayerCount = 5 | 7 | 9 | 11;
+
+export const MATCH_STATUS_LABELS: Record<MatchStatus, string> = {
+  scheduled: "Dijadwalkan", in_progress: "Sedang Berlangsung", completed: "Selesai", postponed: "Ditunda", cancelled: "Dibatalkan",
+};
+export const MATCH_EVENT_LABELS: Record<MatchEventType, string> = {
+  goal: "Gol Reguler", penalty_goal: "Gol Penalti", own_goal: "Gol Bunuh Diri", yellow_card: "Kartu Kuning", red_card: "Kartu Merah", substitution_in: "Pemain Masuk", substitution_out: "Pemain Keluar",
+};
+export const MATCH_FORMAT_LABELS: Record<MatchPlayerCount, string> = {
+  5: "5 vs 5 (Mini / U-8 s/d U-10)", 7: "7 vs 7 (Festival / U-10 s/d U-12)", 9: "9 vs 9 (Transisi / U-11 s/d U-13)", 11: "11 vs 11 (Penuh / U-13 s/d Senior)",
+};
+export function formatMatchStatus(status?: string | null): string { if (!status) return "Status Tidak Diketahui"; return MATCH_STATUS_LABELS[status as MatchStatus] ?? status; }
+export function formatMatchEvent(event?: string | null): string { if (!event) return "Peristiwa"; return MATCH_EVENT_LABELS[event as MatchEventType] ?? event; }
+export function formatMatchFormat(count?: number | null): string { if (!count) return "11 vs 11"; return MATCH_FORMAT_LABELS[count as MatchPlayerCount] ?? `${count} vs ${count}`; }
+
+export interface LineupSubmissionItem { roster_id: string; jersey_number: number; position: "GK" | "DF" | "MF" | "FW"; is_starter: boolean; is_captain: boolean; }
+export function validateMatchLineupDynamic(lineup: LineupSubmissionItem[], requiredStarters: number, maxSubstitutes: number): { isValid: boolean; message: string } {
+  if (!lineup?.length) return { isValid: false, message: "Daftar susunan pemain tidak boleh kosong." };
+  const starters = lineup.filter((p) => p.is_starter);
+  const substitutes = lineup.filter((p) => !p.is_starter);
+  if (starters.length !== requiredStarters) return { isValid: false, message: `Jumlah starter harus tepat ${requiredStarters} pemain untuk format ini (saat ini: ${starters.length}).` };
+  const gkStarters = starters.filter((p) => p.position === "GK");
+  if (gkStarters.length !== 1) return { isValid: false, message: `Harus ada tepat 1 penjaga gawang (GK) di barisan starter (saat ini: ${gkStarters.length}).` };
+  if (substitutes.some((p) => p.is_captain)) return { isValid: false, message: "Kapten tidak boleh berasal dari bangku cadangan." };
+  const captains = starters.filter((p) => p.is_captain);
+  if (captains.length !== 1) return { isValid: false, message: `Harus ada tepat 1 kapten yang dipilih dari pemain starter (saat ini: ${captains.length}).` };
+  if (substitutes.length > maxSubstitutes) return { isValid: false, message: `Pemain cadangan (${substitutes.length}) melebihi kuota maksimal (${maxSubstitutes} pemain).` };
+  const jerseys = new Set<number>();
+  for (const item of lineup) { if (jerseys.has(item.jersey_number)) return { isValid: false, message: `Nomor punggung ${item.jersey_number} ganda di susunan pemain.` }; jerseys.add(item.jersey_number); }
+  return { isValid: true, message: `DSP valid (${starters.length} Starter + ${substitutes.length} Cadangan).` };
+}
+export interface MatchScoreCalculation { home_score: number; away_score: number; }
+export function calculateMatchPoints(homeScore: number, awayScore: number): { homePoints: number; awayPoints: number } {
+  if (homeScore > awayScore) return { homePoints: 3, awayPoints: 0 }; if (homeScore < awayScore) return { homePoints: 0, awayPoints: 3 }; return { homePoints: 1, awayPoints: 1 };
+}
+
 export function validateRejectionReason(reason?: string | null): string | null {
   const trimmed = reason?.trim();
   if (!trimmed) return "Alasan penolakan pendaftaran tim wajib diisi.";

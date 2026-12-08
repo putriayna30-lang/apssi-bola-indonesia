@@ -111,6 +111,10 @@ function Homepage() {
                   <IdCard className="size-4" />
                   Dapatkan Football ID
                 </Link>
+                <Link to="/kompetisi" className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition-all hover:bg-white/20">
+                  <Trophy className="size-4" />
+                  Jadwal &amp; Klasemen Turnamen
+                </Link>
                 <Link to="/organisasi" className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition-all hover:bg-white/20">
                   <Building2 className="size-4" />
                   Direktori Klub dan SSB

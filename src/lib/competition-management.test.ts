@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCompetitionFormat, formatCompetitionStatus, formatCompetitionTeamStatus, formatRosterScreeningStatus, isCoachLicenseEligible, validateCompetitionDates, validatePlayerAgeEligibility, validateRejectionReason, validateRosterJerseyNumber, validateSquadSize } from "./competition-management";
+import { calculateMatchPoints, formatCompetitionFormat, formatCompetitionStatus, formatCompetitionTeamStatus, formatMatchFormat, formatMatchStatus, formatRosterScreeningStatus, isCoachLicenseEligible, validateCompetitionDates, validateMatchLineupDynamic, validatePlayerAgeEligibility, validateRejectionReason, validateRosterJerseyNumber, validateSquadSize, type LineupSubmissionItem } from "./competition-management";
 
 describe("competition-management helper unit tests", () => {
   it("formats labels correctly", () => {
@@ -56,6 +56,32 @@ describe("competition-management helper unit tests", () => {
     const resUnder = validatePlayerAgeEligibility("2016-01-10", "2026-08-01", 12, 13);
     expect(resUnder.eligible).toBe(false);
     expect(resUnder.message).toContain("di bawah batas minimum");
+  });
+
+  const createMockPlayer = (id: string, num: number, pos: "GK" | "DF" | "MF" | "FW", starter: boolean, captain = false): LineupSubmissionItem => ({ roster_id: id, jersey_number: num, position: pos, is_starter: starter, is_captain: captain });
+
+  it("validates dynamic match lineups", () => {
+    const valid5 = [createMockPlayer("p1",1,"GK",true),createMockPlayer("p2",4,"DF",true,true),createMockPlayer("p3",8,"MF",true),createMockPlayer("p4",9,"FW",true),createMockPlayer("p5",10,"FW",true),createMockPlayer("p6",12,"MF",false)];
+    expect(validateMatchLineupDynamic(valid5,5,5).isValid).toBe(true);
+    const invalid7 = [createMockPlayer("p1",1,"GK",true),createMockPlayer("p2",2,"DF",true,true),createMockPlayer("p3",3,"DF",true),createMockPlayer("p4",4,"MF",true),createMockPlayer("p5",5,"MF",true),createMockPlayer("p6",6,"FW",true),createMockPlayer("p7",7,"FW",false)];
+    expect(validateMatchLineupDynamic(invalid7,7,5).message).toContain("Jumlah starter harus tepat 7 pemain");
+  });
+
+  it("rejects missing goalkeeper and substitute captain", () => {
+    const noGk = Array.from({ length: 11 }, (_, i) => createMockPlayer(`p${i}`, i + 2, "MF", true, i === 0));
+    expect(validateMatchLineupDynamic(noGk,11,7).message).toContain("tepat 1 penjaga gawang");
+    const subCaptain = [createMockPlayer("p1",1,"GK",true),createMockPlayer("p2",2,"DF",true),createMockPlayer("p3",3,"MF",true),createMockPlayer("p4",4,"FW",true),createMockPlayer("p5",5,"FW",true),createMockPlayer("p6",6,"MF",false,true)];
+    expect(validateMatchLineupDynamic(subCaptain,5,3).message).toContain("Kapten tidak boleh berasal");
+  });
+
+  it("calculates match points and formats match labels", () => {
+    expect(calculateMatchPoints(3,1)).toEqual({homePoints:3,awayPoints:0});
+    expect(calculateMatchPoints(0,2)).toEqual({homePoints:0,awayPoints:3});
+    expect(calculateMatchPoints(2,2)).toEqual({homePoints:1,awayPoints:1});
+    expect(formatMatchStatus("completed")).toBe("Selesai");
+    expect(formatMatchStatus("in_progress")).toBe("Sedang Berlangsung");
+    expect(formatMatchFormat(7)).toContain("7 vs 7");
+    expect(formatMatchFormat(11)).toContain("11 vs 11");
   });
 
   it("validates rejection reasons", () => {

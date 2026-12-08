@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as KompetisiRouteImport } from './routes/kompetisi'
 import { Route as OrganisasiRouteImport } from './routes/organisasi'
 import { Route as VerifikasiRouteImport } from './routes/verifikasi'
 import { Route as AuthenticatedFootballIdRouteImport } from './routes/_authenticated/football-id'
@@ -34,6 +35,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KompetisiRoute = KompetisiRouteImport.update({
+  id: '/kompetisi',
+  path: '/kompetisi',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrganisasiRoute = OrganisasiRouteImport.update({
@@ -88,6 +94,7 @@ const AuthenticatedKlubOrgIdRoute = AuthenticatedKlubOrgIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/kompetisi': typeof KompetisiRoute
   '/organisasi': typeof OrganisasiRoute
   '/verifikasi': typeof VerifikasiRoute
   '/football-id': typeof AuthenticatedFootballIdRoute
@@ -101,6 +108,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/kompetisi': typeof KompetisiRoute
   '/organisasi': typeof OrganisasiRoute
   '/verifikasi': typeof VerifikasiRoute
   '/football-id': typeof AuthenticatedFootballIdRoute
@@ -116,6 +124,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/kompetisi': typeof KompetisiRoute
   '/organisasi': typeof OrganisasiRoute
   '/verifikasi': typeof VerifikasiRoute
   '/_authenticated/football-id': typeof AuthenticatedFootballIdRoute
@@ -131,6 +140,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/kompetisi'
     | '/organisasi'
     | '/verifikasi'
     | '/football-id'
@@ -144,6 +154,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/kompetisi'
     | '/organisasi'
     | '/verifikasi'
     | '/football-id'
@@ -158,6 +169,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/kompetisi'
     | '/organisasi'
     | '/verifikasi'
     | '/_authenticated/football-id'
@@ -173,6 +185,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  KompetisiRoute: typeof KompetisiRoute
   OrganisasiRoute: typeof OrganisasiRoute
   VerifikasiRoute: typeof VerifikasiRoute
 }
@@ -198,6 +211,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kompetisi': {
+      id: '/kompetisi'
+      path: '/kompetisi'
+      fullPath: '/kompetisi'
+      preLoaderRoute: typeof KompetisiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/organisasi': {
@@ -293,6 +313,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  KompetisiRoute: KompetisiRoute,
   OrganisasiRoute: OrganisasiRoute,
   VerifikasiRoute: VerifikasiRoute,
 }
