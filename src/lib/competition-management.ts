@@ -76,6 +76,54 @@ export function isCoachLicenseEligible(coachLicense?: string | null, minRequired
   return { eligible: false, message: `Lisensi pelatih (${coachLicense}) di bawah syarat minimum (${minRequiredLicense}).` };
 }
 
+export type RosterScreeningStatus = "pending" | "verified" | "rejected";
+export type RosterSourceType = "permanent" | "loan";
+
+export const ROSTER_SCREENING_LABELS: Record<RosterScreeningStatus, string> = {
+  pending: "Menunggu Screening Panitia",
+  verified: "Lolos Screening (Sah)",
+  rejected: "Tidak Lolos Screening",
+};
+
+export function formatRosterScreeningStatus(status?: string | null): string {
+  if (!status) return "Status Belum Ada";
+  return ROSTER_SCREENING_LABELS[status as RosterScreeningStatus] ?? status;
+}
+
+export function validateRosterJerseyNumber(jersey: number, existingJerseys: number[]): string | null {
+  if (!Number.isInteger(jersey) || jersey < 1 || jersey > 99) {
+    return "Nomor punggung harus bilangan bulat antara 1 dan 99.";
+  }
+  if (existingJerseys.includes(jersey)) {
+    return `Nomor punggung ${jersey} sudah digunakan pemain lain di skuad ini.`;
+  }
+  return null;
+}
+
+export function validateSquadSize(currentCount: number, minSize = 14, maxSize = 22): { isReady: boolean; message: string } {
+  if (currentCount > maxSize) return { isReady: false, message: `Jumlah pemain (${currentCount}) melebihi kuota maksimal (${maxSize} pemain).` };
+  if (currentCount < minSize) return { isReady: false, message: `Skuad belum memenuhi syarat minimum (${currentCount}/${minSize} pemain).` };
+  return { isReady: true, message: `Skuad lengkap (${currentCount}/${maxSize} pemain). Siap screening final.` };
+}
+
+export function validatePlayerAgeEligibility(birthDateStr: string, compStartDateStr: string, minAge?: number | null, maxAge?: number | null): { eligible: boolean; age: number; message: string } {
+  const birth = new Date(`${birthDateStr}T00:00:00`);
+  const compStart = new Date(`${compStartDateStr}T00:00:00`);
+  if (Number.isNaN(birth.getTime()) || Number.isNaN(compStart.getTime())) return { eligible: false, age: 0, message: "Format tanggal tidak valid." };
+
+  let age = compStart.getFullYear() - birth.getFullYear();
+  const monthDifference = compStart.getMonth() - birth.getMonth();
+  if (monthDifference < 0 || (monthDifference === 0 && compStart.getDate() < birth.getDate())) age--;
+
+  if (minAge !== undefined && minAge !== null && age < minAge) {
+    return { eligible: false, age, message: `Usia pemain (${age} thn) di bawah batas minimum kategori (${minAge} thn).` };
+  }
+  if (maxAge !== undefined && maxAge !== null && age > maxAge) {
+    return { eligible: false, age, message: `Usia pemain (${age} thn) melampaui batas maksimum kategori (${maxAge} thn).` };
+  }
+  return { eligible: true, age, message: `Usia memenuhi syarat (${age} thn).` };
+}
+
 export function validateRejectionReason(reason?: string | null): string | null {
   const trimmed = reason?.trim();
   if (!trimmed) return "Alasan penolakan pendaftaran tim wajib diisi.";

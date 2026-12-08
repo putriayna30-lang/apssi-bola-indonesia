@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
-import { ArrowLeft, Award, FileDown, LoaderCircle, RefreshCw, ShieldAlert, Trophy, UserCheck, UserX } from "lucide-react";
+import { ArrowLeft, Award, FileDown, LoaderCircle, RefreshCw, ShieldAlert, Trophy, UserCheck, Users, UserX } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -20,7 +20,7 @@ import { canApproveRegistration, canReleaseRegistration, validateJerseyNumber, v
 import { canApproveTransfer, canCancelTransfer, formatMovementBadge, validateTransferDates } from "@/lib/player-transfer";
 import { exportTransferRecommendationPdf } from "@/lib/transfer-pdf-export";
 import { canAssignHeadCoach, formatCoachLicenseLabel } from "@/lib/coach-management";
-import { formatCompetitionTeamStatus, isCoachLicenseEligible } from "@/lib/competition-management";
+import { formatCompetitionTeamStatus, formatRosterScreeningStatus, isCoachLicenseEligible, validateRosterJerseyNumber, validateSquadSize } from "@/lib/competition-management";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 const searchSchema = z.object({
@@ -102,8 +102,35 @@ type RegisteredCompetitionRow = {
   group_name: string | null;
   notes: string | null;
   created_at: string;
-  competition: { name: string; registration_end_date: string; start_date: string; venue: string | null } | null;
-  team: { name: string; age_categories: { code: string; name: string } | null } | null;
+  competition: { name: string; registration_end_date: string; start_date: string; end_date: string | null; venue: string | null; max_squad_size: number; min_squad_size: number } | null;
+  team: { id: string; name: string; age_categories: { code: string; name: string } | null } | null;
+};
+
+type AvailableRosterPlayer = {
+  player_id: string;
+  full_name: string;
+  football_id_code: string;
+  birth_date: string;
+  player_age: number;
+  primary_position: string;
+  current_jersey: number | null;
+  roster_source: "permanent" | "loan";
+  transfer_id: string | null;
+};
+
+type CompetitionRosterRow = {
+  roster_id: string;
+  player_id: string;
+  full_name: string;
+  jersey_number: number;
+  position: "GK" | "DF" | "MF" | "FW";
+  roster_source: "permanent" | "loan";
+  birth_date: string;
+  player_age: number;
+  football_id_code: string;
+  screening_status: "pending" | "verified" | "rejected";
+  screening_notes: string | null;
+  screened_at: string | null;
 };
 
 type TransferLookupRow = {
@@ -169,15 +196,37 @@ const openCompetitionsQuery = (orgId: string) => ({
   },
 });
 
-const registeredCompetitionsQuery = (orgId: string) => ({
-  queryKey: ["club-registered-competitions", orgId],
+const registeredCompetitionsQuery = (orgId: string, teamIds: string[]) => ({
+  queryKey: ["club-registered-competitions", orgId, teamIds],
+  enabled: teamIds.length > 0,
   queryFn: async (): Promise<RegisteredCompetitionRow[]> => {
     const { data, error } = await rpcClient
       .from("competition_teams")
-      .select("id,status,rejection_reason,group_name,notes,created_at,competition:competitions(name,registration_end_date,start_date,venue),team:teams(name,age_categories(code,name))")
+      .select("id,status,rejection_reason,group_name,notes,created_at,competition:competitions(name,registration_end_date,start_date,end_date,venue,max_squad_size,min_squad_size),team:teams(id,name,age_categories(code,name))")
+      .in("team_id", teamIds)
       .order("created_at", { ascending: false });
     if (error) throw error;
     return (data ?? []) as RegisteredCompetitionRow[];
+  },
+});
+
+const teamRosterQuery = (competitionTeamId: string) => ({
+  queryKey: ["competition-team-roster", competitionTeamId],
+  enabled: Boolean(competitionTeamId),
+  queryFn: async (): Promise<CompetitionRosterRow[]> => {
+    const { data, error } = await rpcClient.rpc("get_competition_team_roster", { _competition_team_id: competitionTeamId });
+    if (error) throw error;
+    return (data ?? []) as CompetitionRosterRow[];
+  },
+});
+
+const availableRosterPlayersQuery = (competitionTeamId: string) => ({
+  queryKey: ["available-competition-roster-players", competitionTeamId],
+  enabled: Boolean(competitionTeamId),
+  queryFn: async (): Promise<AvailableRosterPlayer[]> => {
+    const { data, error } = await rpcClient.rpc("get_available_players_for_competition_roster", { _competition_team_id: competitionTeamId });
+    if (error) throw error;
+    return (data ?? []) as AvailableRosterPlayer[];
   },
 });
 
@@ -228,11 +277,20 @@ function ClubOrganizationPortal() {
   const ageCategories = useQuery(ageCategoriesQuery);
   const [portalTab, setPortalTab] = useState<"roster" | "transfers" | "competitions">("roster");
   const openCompetitions = useQuery({ ...openCompetitionsQuery(orgId), enabled: portalTab === "competitions" });
-  const registeredCompetitions = useQuery({ ...registeredCompetitionsQuery(orgId), enabled: portalTab === "competitions" });
+  const clubTeamIds = (teams.data ?? []).map((team: any) => team.id);
+  const registeredCompetitions = useQuery({ ...registeredCompetitionsQuery(orgId, clubTeamIds), enabled: portalTab === "competitions" });
   const [competitionDialogOpen, setCompetitionDialogOpen] = useState(false);
   const [selectedCompetitionId, setSelectedCompetitionId] = useState("");
   const [selectedCompetitionTeamId, setSelectedCompetitionTeamId] = useState("");
   const [competitionNotes, setCompetitionNotes] = useState("");
+  const [rosterDialogOpen, setRosterDialogOpen] = useState(false);
+  const [selectedCompetitionTeamRegistrationId, setSelectedCompetitionTeamRegistrationId] = useState("");
+  const [selectedRosterRow, setSelectedRosterRow] = useState<RegisteredCompetitionRow | null>(null);
+  const [selectedRosterPlayerId, setSelectedRosterPlayerId] = useState("");
+  const [rosterJerseyNumber, setRosterJerseyNumber] = useState("");
+  const [rosterPosition, setRosterPosition] = useState<"GK" | "DF" | "MF" | "FW">("MF");
+  const teamRoster = useQuery(teamRosterQuery(selectedCompetitionTeamRegistrationId));
+  const availableRosterPlayers = useQuery(availableRosterPlayersQuery(selectedCompetitionTeamRegistrationId));
   const [transferScope, setTransferScope] = useState<"incoming" | "outgoing">("incoming");
   const transferQueue = useQuery({ ...transferQueueQuery(orgId, transferScope), enabled: portalTab === "transfers" });
   const [selected, setSelected] = useState<QueueRow | null>(null);
@@ -535,6 +593,49 @@ function ClubOrganizationPortal() {
     assignCoachMutation.mutate({ teamId, coachUserId: null });
   };
 
+  const addRosterPlayer = useMutation({
+    mutationFn: async () => {
+      if (!selectedCompetitionTeamRegistrationId) throw new Error("Pilih pendaftaran tim terlebih dahulu.");
+      if (!selectedRosterPlayerId) throw new Error("Pilih pemain untuk ditambahkan.");
+      const jersey = Number(rosterJerseyNumber);
+      const jerseyError = validateRosterJerseyNumber(jersey, (teamRoster.data ?? []).map((row) => row.jersey_number));
+      if (jerseyError) throw new Error(jerseyError);
+      const { error } = await rpcClient.rpc("add_player_to_competition_roster", {
+        _competition_team_id: selectedCompetitionTeamRegistrationId,
+        _player_id: selectedRosterPlayerId,
+        _jersey_number: jersey,
+        _position: rosterPosition,
+      });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      toast.success("Pemain berhasil didaftarkan ke skuad turnamen.");
+      setSelectedRosterPlayerId("");
+      setRosterJerseyNumber("");
+      setRosterPosition("MF");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["competition-team-roster", selectedCompetitionTeamRegistrationId] }),
+        queryClient.invalidateQueries({ queryKey: ["available-competition-roster-players", selectedCompetitionTeamRegistrationId] }),
+      ]);
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Pemain tidak dapat ditambahkan."),
+  });
+
+  const removeRosterPlayer = useMutation({
+    mutationFn: async (rosterId: string) => {
+      const { error } = await rpcClient.rpc("remove_player_from_competition_roster", { _roster_id: rosterId });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      toast.success("Pemain dihapus dari skuad turnamen.");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["competition-team-roster", selectedCompetitionTeamRegistrationId] }),
+        queryClient.invalidateQueries({ queryKey: ["available-competition-roster-players", selectedCompetitionTeamRegistrationId] }),
+      ]);
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Pemain tidak dapat dihapus."),
+  });
+
   const registerCompetitionTeam = useMutation({
     mutationFn: async () => {
       if (!selectedCompetitionId) throw new Error("Pilih kompetisi terbuka.");
@@ -575,6 +676,9 @@ function ClubOrganizationPortal() {
   ).values()];
   const transferPlayer = lookupRows[0];
   const destinationTeams = teams.data ?? [];
+  const selectedSquadCompetition = Array.isArray(selectedRosterRow?.competition) ? selectedRosterRow.competition[0] : selectedRosterRow?.competition;
+  const selectedSquadTeam = Array.isArray(selectedRosterRow?.team) ? selectedRosterRow.team[0] : selectedRosterRow?.team;
+  const squadSize = validateSquadSize(teamRoster.data?.length ?? 0, selectedSquadCompetition?.min_squad_size ?? 14, selectedSquadCompetition?.max_squad_size ?? 22);
   const selectedCompetitionTeam = (teams.data ?? []).find((team: any) => team.id === selectedCompetitionTeamId);
   const selectedCompetition = (openCompetitions.data ?? []).find((competition) => competition.competition_id === selectedCompetitionId);
   const selectedTeamCoach = competitionCoachLicenses.data?.find((coach: any) => coach.user_id === selectedCompetitionTeam?.head_coach_user_id);
@@ -914,6 +1018,13 @@ function ClubOrganizationPortal() {
                       </div>
                       <p className="text-xs text-muted-foreground">Mulai {competition?.start_date ? new Date(`${competition.start_date}T00:00:00`).toLocaleDateString("id-ID") : "-"} · Pendaftaran s/d {competition?.registration_end_date ? new Date(`${competition.registration_end_date}T00:00:00`).toLocaleDateString("id-ID") : "-"}</p>
                       {row.group_name ? <p className="text-xs">Grup: <span className="font-semibold">{row.group_name}</span></p> : null}
+                      {row.status === "approved" ? (
+                        <div className="border-t pt-3">
+                          <Button type="button" size="sm" variant="outline" onClick={() => { setSelectedRosterRow(row); setSelectedCompetitionTeamRegistrationId(row.id); setSelectedRosterPlayerId(""); setRosterJerseyNumber(""); setRosterPosition("MF"); setRosterDialogOpen(true); }}>
+                            <Users className="mr-1.5 size-4" aria-hidden /> Kelola Skuad &amp; Roster
+                          </Button>
+                        </div>
+                      ) : null}
                       {row.status === "rejected" && row.rejection_reason ? <div className="rounded-md bg-destructive/10 p-2.5 text-xs text-destructive"><span className="font-semibold">Alasan Penolakan:</span> {row.rejection_reason}</div> : null}
                     </li>
                   );
@@ -923,6 +1034,62 @@ function ClubOrganizationPortal() {
           </section>
         )}
       </div>
+
+      <Dialog open={rosterDialogOpen} onOpenChange={setRosterDialogOpen}>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Kelola Skuad Turnamen</DialogTitle>
+            <DialogDescription>{selectedSquadCompetition?.name ?? "Kompetisi"} · {selectedSquadTeam?.name ?? "Tim"}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className={`rounded-lg border p-3 text-sm ${squadSize.isReady ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-orange-300 bg-orange-50 text-orange-900"}`}>
+              <p className="font-semibold">{teamRoster.data?.length ?? 0} / {selectedSquadCompetition?.max_squad_size ?? 22} Pemain Terdaftar</p>
+              <p className="text-xs">Minimal {selectedSquadCompetition?.min_squad_size ?? 14} · {squadSize.message}</p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_120px_120px]">
+              <div className="space-y-2">
+                <Label>Pemain layak</Label>
+                <Select value={selectedRosterPlayerId} onValueChange={setSelectedRosterPlayerId}>
+                  <SelectTrigger><SelectValue placeholder="Pilih pemain" /></SelectTrigger>
+                  <SelectContent>
+                    {(availableRosterPlayers.data ?? []).map((player) => (
+                      <SelectItem key={player.player_id} value={player.player_id}>{player.full_name} · {player.football_id_code} · {player.player_age} thn{player.roster_source === "loan" ? " · Pinjaman" : ""}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2"><Label htmlFor="roster-jersey">Nomor</Label><Input id="roster-jersey" inputMode="numeric" value={rosterJerseyNumber} onChange={(event) => setRosterJerseyNumber(event.target.value.replace(/[^0-9]/g, ""))} placeholder="1–99" /></div>
+              <div className="space-y-2"><Label>Posisi</Label><Select value={rosterPosition} onValueChange={(value) => setRosterPosition(value as "GK" | "DF" | "MF" | "FW")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="GK">GK</SelectItem><SelectItem value="DF">DF</SelectItem><SelectItem value="MF">MF</SelectItem><SelectItem value="FW">FW</SelectItem></SelectContent></Select></div>
+            </div>
+            <Button type="button" disabled={!selectedRosterPlayerId || !rosterJerseyNumber || addRosterPlayer.isPending} onClick={() => addRosterPlayer.mutate()}>
+              {addRosterPlayer.isPending ? "Menyimpan..." : "+ Daftarkan ke Skuad"}
+            </Button>
+
+            {teamRoster.isPending ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" /> Memuat skuad...</p> : (teamRoster.data ?? []).length === 0 ? (
+              <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Skuad turnamen belum memiliki pemain.</div>
+            ) : (
+              <ul className="space-y-2">
+                {(teamRoster.data ?? []).map((player) => (
+                  <li key={player.roster_id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold"><span className="mr-2 inline-flex size-7 items-center justify-center rounded bg-muted text-xs">{player.jersey_number}</span>{player.full_name}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{player.position} · {player.player_age} tahun · {player.football_id_code}</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Badge variant={player.roster_source === "loan" ? "outline" : "secondary"} className={player.roster_source === "loan" ? "border-orange-300 bg-orange-100 text-orange-900" : ""}>{player.roster_source === "loan" ? "Pinjaman Turnamen" : "Permanen"}</Badge>
+                        <Badge variant={player.screening_status === "verified" ? "default" : player.screening_status === "rejected" ? "destructive" : "outline"}>{formatRosterScreeningStatus(player.screening_status)}</Badge>
+                      </div>
+                      {player.screening_status === "rejected" && player.screening_notes ? <p className="mt-2 text-xs text-destructive">{player.screening_notes}</p> : null}
+                    </div>
+                    <Button type="button" size="sm" variant="destructive" disabled={player.screening_status === "verified" || removeRosterPlayer.isPending} onClick={() => removeRosterPlayer.mutate(player.roster_id)}>Hapus</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setRosterDialogOpen(false)}>Tutup</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={competitionDialogOpen} onOpenChange={setCompetitionDialogOpen}>
         <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">

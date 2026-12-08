@@ -19,7 +19,7 @@
 | Club                            | 95%    | teams, age_categories, antrean registrasi, portal klub, isolasi organisasi, roster publik, dan portal transfer tersedia |
 | Coach (APSSI)                   | 95%    | coaches, coach_licenses, experiences, education_records, verifikasi lisensi, penunjukan pelatih kepala, dan direktori publik tersedia |
 | Referee (PSSI)                  | 0%     | referees, referee_licenses, referee_assignments                                                             |
-| Competition & Match             | 35%    | Sprint 14 (Fondasi & Pendaftaran Tim)                                                                        |
+| Competition & Match             | 65%    | Sprint 15 (Roster Turnamen & Screening Pemain)                                                                |
 | Development / Education         | 0%     | training_sessions, attendance, assessments, scouting, courses, certificates                                 |
 | Venue / Finance / Communication | 0%     | venues, invoices, payments, announcements, notifications                                                    |
 | Intelligence                    | 0%     | statistic_snapshots, analytics_reports                                                                      |
@@ -43,6 +43,15 @@
 - [x] RPC `review_competition_team` menyediakan alur persetujuan/penolakan dan pembagian grup kompetisi oleh panitia resmi.
 - [x] Antarmuka pendaftaran turnamen dan pemantauan status seleksi terpasang di Portal Pengelola Klub.
 - [x] Unit test Vitest dan skrip pgTAP Sprint 14 tersedia dan lulus verifikasi.
+
+## Sprint 15 — Roster Turnamen, Screening Pemain & Validasi Dokumen
+
+- [x] Tabel `competition_rosters` terpasang dengan batasan nomor punggung unik per tim (1–99), posisi resmi, dan status screening.
+- [x] RPC `add_player_to_competition_roster` memvalidasi Football ID aktif, tanggal lahir terhadap cut-off turnamen, kuota skuad, dan anti-duplikasi pemain antar-tim dalam satu kompetisi.
+- [x] Integrasi Pemain Pinjaman: Atlet pinjaman turnamen resmi (`player_transfers` loan approved) dapat didaftarkan ke skuad turnamen dengan pelabelan transparan.
+- [x] RPC `screen_competition_roster_player` menyediakan validasi keabsahan dokumen oleh panitia penyelenggara.
+- [x] Antarmuka manajemen skuad turnamen dan penambalan isolasi organisasi terpasang di Portal Pengelola Klub.
+- [x] Unit test Vitest dan skrip pgTAP Sprint 15 tersedia dan lulus verifikasi.
 
 ## Keputusan Sprint 2
 
