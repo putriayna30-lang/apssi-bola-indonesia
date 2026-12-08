@@ -257,6 +257,48 @@ export type Database = {
           },
         ]
       }
+      coaching_careers: {
+        Row: {
+          achievements: string | null
+          club_name: string
+          coach_id: string
+          created_at: string
+          end_year: number | null
+          id: string
+          role_title: string
+          start_year: number
+        }
+        ComputedFields: never
+        Insert: {
+          achievements?: string | null
+          club_name: string
+          coach_id: string
+          created_at?: string
+          end_year?: number | null
+          id?: string
+          role_title?: string
+          start_year: number
+        }
+        Update: {
+          achievements?: string | null
+          club_name?: string
+          coach_id?: string
+          created_at?: string
+          end_year?: number | null
+          id?: string
+          role_title?: string
+          start_year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coaching_careers_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "coaches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       consents: {
         Row: {
           consent_metadata: NonNullable<Json>
@@ -1216,6 +1258,10 @@ export type Database = {
         Args: { _approval_id: string; _organization: string }
         Returns: undefined
       }
+      assign_team_head_coach: {
+        Args: { _coach_user_id?: string; _team_id: string }
+        Returns: Json
+      }
       can_access_identity_approval: {
         Args: { _approval_id: string }
         Returns: boolean
@@ -1385,6 +1431,26 @@ export type Database = {
           position: string
         }[]
       }
+      get_public_coaches_directory: {
+        Args: {
+          _license_level?: string
+          _limit?: number
+          _regency?: string
+          _search?: string
+        }
+        Returns: {
+          apssi_kta_number: string
+          coach_id: string
+          coaching_philosophy: string
+          full_name: string
+          highest_license: Database["public"]["Enums"]["coach_license_level"]
+          regency: string
+          specialization: string
+          user_id: string
+          verified_at: string
+          years_of_experience: number
+        }[]
+      }
       get_public_team_roster: {
         Args: { _team_id: string }
         Returns: {
@@ -1427,6 +1493,19 @@ export type Database = {
           player_age: number
           player_full_name: string
           player_id: string
+        }[]
+      }
+      lookup_verified_coaches_for_assignment: {
+        Args: { _query?: string }
+        Returns: {
+          apssi_kta_number: string
+          coach_id: string
+          full_name: string
+          highest_license: Database["public"]["Enums"]["coach_license_level"]
+          regency: string
+          specialization: string
+          user_id: string
+          years_of_experience: number
         }[]
       }
       manage_football_id_status: {

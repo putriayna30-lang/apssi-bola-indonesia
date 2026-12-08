@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
-import { ArrowLeft, FileDown, LoaderCircle, RefreshCw, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Award, FileDown, LoaderCircle, RefreshCw, ShieldAlert, UserCheck, UserX } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -19,6 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { canApproveRegistration, canReleaseRegistration, validateJerseyNumber, validateRejectionReason, validateTeamName } from "@/lib/player-management";
 import { canApproveTransfer, canCancelTransfer, formatMovementBadge, validateTransferDates } from "@/lib/player-transfer";
 import { exportTransferRecommendationPdf } from "@/lib/transfer-pdf-export";
+import { canAssignHeadCoach, formatCoachLicenseLabel } from "@/lib/coach-management";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 const searchSchema = z.object({
@@ -115,7 +116,7 @@ const teamsQuery = (orgId: string) => ({
   queryFn: async () => {
     const { data, error } = await rpcClient
       .from("teams")
-        .select("id,name,organization_id,age_categories(code,name)")
+        .select("id,name,organization_id,head_coach_user_id,age_categories(id,code,name),head_coach:profiles!head_coach_user_id(full_name,regency)")
       .eq("organization_id", orgId)
       .eq("is_active", true)
       .order("name");
@@ -165,6 +166,9 @@ function ClubOrganizationPortal() {
   const [rejectionReason, setRejectionReason] = useState("");
   const [releaseReason, setReleaseReason] = useState("");
   const [createTeamOpen, setCreateTeamOpen] = useState(false);
+  const [assignCoachDialogOpen, setAssignCoachDialogOpen] = useState(false);
+  const [selectedTeamForCoach, setSelectedTeamForCoach] = useState<any>(null);
+  const [coachSearchQuery, setCoachSearchQuery] = useState("");
   const [newTeamName, setNewTeamName] = useState("");
   const [newTeamCategory, setNewTeamCategory] = useState("");
   const [newTeamGender, setNewTeamGender] = useState<"male" | "female" | "mixed">("male");
@@ -414,14 +418,54 @@ function ClubOrganizationPortal() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Tim tidak dapat dibuat."),
   });
 
+  const verifiedCoaches = useQuery({
+    queryKey: ["verified-coaches-assignment", coachSearchQuery],
+    enabled: assignCoachDialogOpen,
+    queryFn: async () => {
+      const { data, error } = await rpcClient.rpc("lookup_verified_coaches_for_assignment", {
+        _query: coachSearchQuery.trim() || null,
+      });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const assignCoachMutation = useMutation({
+    mutationFn: async ({ teamId, coachUserId }: { teamId: string; coachUserId: string | null }) => {
+      const { error } = await rpcClient.rpc("assign_team_head_coach", {
+        _team_id: teamId,
+        _coach_user_id: coachUserId,
+      });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      toast.success("Penunjukan pelatih kepala tim berhasil diperbarui.");
+      setAssignCoachDialogOpen(false);
+      setSelectedTeamForCoach(null);
+      setCoachSearchQuery("");
+      await queryClient.invalidateQueries({ queryKey: ["club-teams", orgId] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Penunjukan pelatih kepala gagal."),
+  });
+
+  const openAssignCoach = (team: any) => {
+    setSelectedTeamForCoach(team);
+    setCoachSearchQuery("");
+    setAssignCoachDialogOpen(true);
+  };
+
+  const handleRemoveCoach = (teamId: string) => {
+    assignCoachMutation.mutate({ teamId, coachUserId: null });
+  };
+
   const filteredRows = (queue.data ?? []).filter((row) =>
     row.status === status
     && (!team || row.team_id === team)
     && (!category || row.age_category_code === category),
   );
-  const categories = [...new Map((teams.data ?? []).map((item) => {
-    const categoryInfo = item.age_categories?.[0];
-    return categoryInfo ? [categoryInfo.code, categoryInfo] as const : ["", { code: "", name: "" }] as const;
+  const categories = [...new Map<string, { code: string; name: string }>((teams.data ?? []).map((item: any) => {
+    const categoryInfo = Array.isArray(item.age_categories) ? item.age_categories[0] : item.age_categories;
+    return categoryInfo ? [categoryInfo.code, { code: categoryInfo.code, name: categoryInfo.name }] as const : ["", { code: "", name: "" }] as const;
   })).values()].filter((item) => item.code);
   const transferOriginTeams = [...new Map(lookupRows.map((row) => [row.from_team_id, row])).values()];
   const transferConsentChoices = [...new Map(
@@ -476,6 +520,31 @@ function ClubOrganizationPortal() {
             </Select>
           </div>
         </div>
+
+        {teams.data?.length ? (
+          <section className="grid gap-2 sm:grid-cols-2" aria-label="Pelatih kepala tim">
+            {teams.data.map((team: any) => {
+              const ageCategory = Array.isArray(team.age_categories) ? team.age_categories[0] : team.age_categories;
+              const headCoach = Array.isArray(team.head_coach) ? team.head_coach[0] : team.head_coach;
+              return (
+                <div key={team.id} className="rounded-lg border bg-card p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div><p className="text-sm font-semibold">{team.name}</p><p className="text-[11px] text-muted-foreground">{ageCategory?.code ?? "Kategori"} · {ageCategory?.name ?? ""}</p></div>
+                    <Badge variant="outline" className="text-[10px]">{ageCategory?.code ?? "Tim"}</Badge>
+                  </div>
+                  {headCoach ? (
+                    <div className="mt-2 flex items-center justify-between gap-2 rounded bg-muted/40 p-2 text-xs">
+                      <p className="flex items-center gap-1.5 font-medium"><UserCheck className="size-3.5 text-emerald-600" aria-hidden />Pelatih Kepala: <span className="font-semibold text-foreground">{headCoach.full_name}</span></p>
+                      <Button variant="ghost" size="sm" className="h-6 text-[11px] text-destructive" onClick={() => handleRemoveCoach(team.id)} disabled={assignCoachMutation.isPending}><UserX className="mr-1 size-3" aria-hidden /> Lepas</Button>
+                    </div>
+                  ) : (
+                    <Button variant="outline" size="sm" className="mt-2 h-7 w-full gap-1 text-[11px]" onClick={() => openAssignCoach(team)}><Award className="size-3" aria-hidden /> Tunjuk Pelatih Kepala Berlisensi</Button>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        ) : null}
 
         {queue.isPending ? (
           <p className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" aria-hidden /> Memuat antrean...</p>
@@ -745,6 +814,33 @@ function ClubOrganizationPortal() {
               }[decision]}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={assignCoachDialogOpen} onOpenChange={(open) => { setAssignCoachDialogOpen(open); if (!open) setSelectedTeamForCoach(null); }}>
+        <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Tunjuk Pelatih Kepala</DialogTitle>
+            <DialogDescription>{selectedTeamForCoach?.name ?? "Tim"} · Pilih pelatih terverifikasi APSSI dengan lisensi sesuai kategori umur.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5"><Label htmlFor="coach-search">Cari pelatih</Label><Input id="coach-search" value={coachSearchQuery} onChange={(event) => setCoachSearchQuery(event.target.value)} placeholder="Nama atau nomor KTA" /></div>
+            {verifiedCoaches.isPending ? <p className="text-sm text-muted-foreground">Memuat pelatih terverifikasi...</p> : verifiedCoaches.data?.length ? (
+              <div className="space-y-2">
+                {verifiedCoaches.data.map((coach: any) => {
+                  const ageCategory = Array.isArray(selectedTeamForCoach?.age_categories) ? selectedTeamForCoach.age_categories[0] : selectedTeamForCoach?.age_categories;
+                  const eligible = canAssignHeadCoach(coach.highest_license, ageCategory?.code ?? "");
+                  return (
+                    <button key={coach.coach_id} type="button" disabled={!eligible || assignCoachMutation.isPending} onClick={() => selectedTeamForCoach && assignCoachMutation.mutate({ teamId: selectedTeamForCoach.id, coachUserId: coach.user_id })} className="flex w-full items-start justify-between gap-3 rounded-lg border p-3 text-left disabled:cursor-not-allowed disabled:opacity-60">
+                      <div><p className="text-sm font-semibold">{coach.full_name}</p><p className="text-xs text-muted-foreground">{coach.regency ?? "Sulawesi Selatan"} · {coach.specialization}</p><p className="mt-1 text-[11px] text-primary">{formatCoachLicenseLabel(coach.highest_license)} · {coach.years_of_experience} tahun</p></div>
+                      <Badge variant={eligible ? "default" : "destructive"} className="shrink-0 text-[10px]">{eligible ? "Memenuhi" : "Lisensi belum cukup"}</Badge>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">Tidak ada pelatih terverifikasi.</p>}
+          </div>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setAssignCoachDialogOpen(false)}>Batal</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 

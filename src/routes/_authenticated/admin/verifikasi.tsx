@@ -469,6 +469,15 @@ function AdminVerificationPortal() {
     <div>
       <PageHeader title="Review Verifikasi" subtitle="Antrean pemeriksaan identitas Football ID." />
       <div className="space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+        {identity.roles.some((role: string) => ["platform_super_admin", "apssi_provincial_admin", "apssi_regional_admin"].includes(role)) ? (
+          <div className="mb-4 flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs">
+            <div>
+              <p className="font-bold text-foreground">Portal Verifikasi Lisensi APSSI</p>
+              <p className="text-muted-foreground">Tinjau antrean sertifikat lisensi kepelatihan Sulawesi Selatan.</p>
+            </div>
+            <Button asChild size="sm" variant="outline" className="h-8 gap-1 border-amber-500/40 text-xs text-amber-800 dark:text-amber-300"><Link to="/admin/pelatih">Buka Portal Pelatih →</Link></Button>
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <UserRoundCheck className="size-4 text-primary" aria-hidden />

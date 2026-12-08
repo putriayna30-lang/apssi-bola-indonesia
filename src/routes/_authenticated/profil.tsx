@@ -592,6 +592,12 @@ function Profile() {
             Portal Admin &amp; Verifikasi ID <span aria-hidden className="text-primary">→</span>
           </Link>
         ) : null}
+        {data.roles.some((role: string) => ["platform_super_admin", "apssi_provincial_admin", "apssi_regional_admin"].includes(role)) ? (
+          <Link to="/admin/pelatih" className="mt-3 flex min-h-12 items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 text-sm font-semibold text-foreground">
+            <span className="flex items-center gap-2"><Award className="size-4 text-amber-500" aria-hidden /> Portal Verifikasi Lisensi Pelatih APSSI</span>
+            <span aria-hidden className="text-amber-500">→</span>
+          </Link>
+        ) : null}
         {managedOrganizations.data?.length ? (
           <Link to="/klub" className="mt-3 flex min-h-12 items-center justify-between rounded-xl border border-primary/25 bg-primary/5 px-4 text-sm font-semibold text-foreground">
             Portal Klub <span aria-hidden className="text-primary">→</span>

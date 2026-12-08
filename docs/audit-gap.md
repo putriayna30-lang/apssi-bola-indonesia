@@ -17,7 +17,7 @@
 | Compliance                      | 0%     | audit_logs, consents, data_access_logs, safeguarding_reports                                                |
 | Player & Guardian               | 95%    | Profil pemain terikat Football ID, registrasi tim, kategori umur, consent wali, serta transfer permanen/pinjaman dengan persetujuan klub asal tersedia |
 | Club                            | 95%    | teams, age_categories, antrean registrasi, portal klub, isolasi organisasi, roster publik, dan portal transfer tersedia |
-| Coach (APSSI)                   | 80%    | coaches, coach_licenses, pengalaman, verifikasi lisensi, antrean APSSI, KTA digital, dan review portal tersedia |
+| Coach (APSSI)                   | 95%    | coaches, coach_licenses, experiences, education_records, verifikasi lisensi, penunjukan pelatih kepala, dan direktori publik tersedia |
 | Referee (PSSI)                  | 0%     | referees, referee_licenses, referee_assignments                                                             |
 | Competition & Match             | 0%     | competitions, competition_teams, rules, matches, officials, events, reports, results                        |
 | Development / Education         | 0%     | training_sessions, attendance, assessments, scouting, courses, certificates                                 |
@@ -148,3 +148,12 @@
 - [x] Komponen `DigitalCoachCard` 3D flip card resmi APSSI Sulsel dengan QR verifikasi terpasang di `/profil`.
 - [x] Penambalan ekstraksi aman relasi many-to-one dropdown tim/organisasi pada formulir pendaftaran pemain di `/profil`.
 - [x] Skrip uji pgTAP Sprint 12 tersedia dan lulus verifikasi.
+
+## Sprint 13 — Penunjukan Pelatih Kepala SSB & Direktori Publik Pelatih
+
+- [x] Tabel `coaching_careers` terpasang dengan kebijakan RLS perlindungan privasi.
+- [x] RPC `assign_team_head_coach` memvalidasi otorisasi pengurus klub dan kelayakan lisensi minimal pelatih per kategori umur tim.
+- [x] Dialog penunjukan dan pelepasan pelatih kepala terpasang di portal klub (`/klub/$orgId`).
+- [x] Tautan cepat navigasi portal admin APSSI terpasang di `/profil` dan `/admin/verifikasi`.
+- [x] Direktori publik pelatih berlisensi APSSI Sulsel dengan filter kab/kota dan lisensi terpasang di `/organisasi`.
+- [x] Status kesiapan domain Coach (APSSI) resmi mencapai 95% (Production-Ready).

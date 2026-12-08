@@ -5,6 +5,7 @@ import {
   validateCertificateNumber,
   validateCoachingExperience,
   validateLicenseDates,
+  validateCareerYear,
 } from "./coach-management";
 
 describe("coach-management", () => {
@@ -31,6 +32,13 @@ describe("coach-management", () => {
     expect(validateLicenseDates("2099-01-01")).toBe("Tanggal penerbitan tidak boleh di masa depan.");
     expect(validateLicenseDates("2024-01-01", "2023-01-01")).toBe("Tanggal kadaluarsa harus setelah tanggal penerbitan.");
     expect(validateLicenseDates("2024-01-01", "2027-01-01")).toBeNull();
+  });
+
+  it("validateCareerYear memvalidasi rentang tahun karir melatih", () => {
+    expect(validateCareerYear(1960)).toBe("Tahun mulai karir tidak valid.");
+    expect(validateCareerYear(2020, 2018)).toBe("Tahun selesai harus sama atau setelah tahun mulai.");
+    expect(validateCareerYear(2021, 2024)).toBeNull();
+    expect(validateCareerYear(2023, null)).toBeNull();
   });
 
   it("canAssignHeadCoach memverifikasi standar lisensi minimal per kategori umur", () => {

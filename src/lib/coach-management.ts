@@ -65,6 +65,19 @@ export function validateLicenseDates(issuedDate: string, expiryDate?: string | n
   return null;
 }
 
+export function validateCareerYear(startYear: number, endYear?: number | null): string | null {
+  const currentYear = new Date().getFullYear();
+  if (!Number.isInteger(startYear) || startYear < 1970 || startYear > currentYear + 1) {
+    return "Tahun mulai karir tidak valid.";
+  }
+  if (endYear !== undefined && endYear !== null) {
+    if (!Number.isInteger(endYear) || endYear < startYear) {
+      return "Tahun selesai harus sama atau setelah tahun mulai.";
+    }
+  }
+  return null;
+}
+
 export function canAssignHeadCoach(coachHighestLicense: string, teamAgeCategoryCode: string): boolean {
   const normalizedCategory = teamAgeCategoryCode.toUpperCase().trim();
   const normalizedLicense = coachHighestLicense.toLowerCase().trim();
