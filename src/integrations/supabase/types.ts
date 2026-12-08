@@ -984,6 +984,7 @@ export type Database = {
           football_id_code: string
           guardian_verified: boolean
           is_minor: boolean
+          notes: string
           player_age: number
           player_full_name: string
           position: string

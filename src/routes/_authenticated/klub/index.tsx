@@ -51,6 +51,7 @@ function ClubPortalIndex() {
               key={organization.id}
               to="/klub/$orgId"
               params={{ orgId: organization.id }}
+              search={{ status: "pending" }}
               className="flex min-h-20 items-center gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-muted/60"
             >
               <span className="grid size-10 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">

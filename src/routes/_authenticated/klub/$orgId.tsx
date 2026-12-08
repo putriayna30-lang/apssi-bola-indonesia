@@ -19,7 +19,7 @@ import { canApproveRegistration, canReleaseRegistration, validateJerseyNumber, v
 
 const rpcClient = supabase as unknown as SupabaseClient;
 const searchSchema = z.object({
-  status: z.enum(["pending", "approved", "rejected"]).catch("pending"),
+  status: z.enum(["pending", "approved", "rejected", "released"]).default("pending").catch("pending"),
   team: z.string().optional(),
   category: z.string().optional(),
 });
@@ -34,6 +34,7 @@ type QueueRow = {
   position: string | null;
   requested_jersey: number | null;
   status: string;
+  notes: string | null;
   registered_at: string;
   guardian_verified: boolean;
   football_id_code: string;
@@ -100,12 +101,13 @@ function ClubOrganizationPortal() {
   const [decision, setDecision] = useState<"approved" | "rejected" | "released" | "update_jersey">("approved");
   const [jersey, setJersey] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
+  const [releaseReason, setReleaseReason] = useState("");
   const [createTeamOpen, setCreateTeamOpen] = useState(false);
   const [newTeamName, setNewTeamName] = useState("");
   const [newTeamCategory, setNewTeamCategory] = useState("");
   const [newTeamGender, setNewTeamGender] = useState<"male" | "female" | "mixed">("male");
 
-  function updateSearch(next: { status?: "pending" | "approved" | "rejected"; team?: string; category?: string }) {
+  function updateSearch(next: { status?: "pending" | "approved" | "rejected" | "released"; team?: string; category?: string }) {
     void navigate({
       search: (previous) => ({
         status: next.status ?? previous.status,
@@ -133,11 +135,16 @@ function ClubOrganizationPortal() {
         const validation = validateRejectionReason(rejectionReason);
         if (validation) throw new Error(validation);
       }
+      const reasonText = decision === "rejected"
+        ? rejectionReason.trim()
+        : decision === "released"
+          ? releaseReason.trim() || null
+          : null;
       const { error } = await rpcClient.rpc("approve_player_registration", {
         _registration_id: selected.registration_id,
         _action: decision,
         _jersey_number: number,
-        _rejection_reason: decision === "rejected" ? rejectionReason.trim() : null,
+        _rejection_reason: reasonText,
       });
       if (error) {
         const dbError = error as { code?: string; message?: string };
@@ -156,6 +163,7 @@ function ClubOrganizationPortal() {
       setSelected(null);
       setJersey("");
       setRejectionReason("");
+      setReleaseReason("");
       await queryClient.invalidateQueries({ queryKey: ["club-queue", orgId] });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Keputusan tidak dapat disimpan."),
@@ -204,9 +212,9 @@ function ClubOrganizationPortal() {
         </Link>
 
         <div className="flex gap-2 overflow-x-auto border-b pb-3" role="tablist" aria-label="Status registrasi">
-          {(["pending", "approved", "rejected"] as const).map((value) => (
+          {(["pending", "approved", "rejected", "released"] as const).map((value) => (
             <Button key={value} type="button" size="sm" variant={status === value ? "default" : "outline"} role="tab" aria-selected={status === value} onClick={() => updateSearch({ status: value })}>
-              {value === "pending" ? "Antrean" : value === "approved" ? "Disetujui" : "Ditolak"}
+              {value === "pending" ? "Antrean" : value === "approved" ? "Disetujui" : value === "rejected" ? "Ditolak" : "Dilepas"}
             </Button>
           ))}
         </div>
@@ -254,6 +262,11 @@ function ClubOrganizationPortal() {
                   {row.is_minor ? <span>Wali: {row.guardian_verified ? "Terverifikasi" : "Belum terverifikasi"}</span> : null}
                   <span>Status ID: aktif</span>
                 </div>
+                {row.notes && (status === "rejected" || status === "released") ? (
+                  <div className={`rounded-md p-2.5 text-xs ${status === "rejected" ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"}`}>
+                    <span className="font-semibold">{status === "rejected" ? "Alasan Penolakan:" : "Alasan Pelepasan:"}</span> {row.notes}
+                  </div>
+                ) : null}
                 {status === "pending" ? (
                   <div className="flex gap-2 border-t pt-3">
                     <Button type="button" size="sm" disabled={!canApproveRegistration({ isMinor: row.is_minor, guardianVerified: row.guardian_verified })} onClick={() => { setSelected(row); setDecision("approved"); setJersey(row.requested_jersey?.toString() ?? ""); }}>
@@ -270,7 +283,7 @@ function ClubOrganizationPortal() {
                       Ganti Nomor
                     </Button>
                     {canReleaseRegistration(row.status) ? (
-                      <Button type="button" size="sm" variant="destructive" onClick={() => { setSelected(row); setDecision("released"); }}>
+                      <Button type="button" size="sm" variant="destructive" onClick={() => { setSelected(row); setDecision("released"); setReleaseReason(""); }}>
                         Lepas Pemain
                       </Button>
                     ) : null}
@@ -304,8 +317,22 @@ function ClubOrganizationPortal() {
               <Label htmlFor="registration-rejection">Alasan penolakan (minimal 10 karakter)</Label>
               <Textarea id="registration-rejection" value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} maxLength={500} />
             </div>
+          ) : decision === "released" ? (
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                Nomor punggung pemain akan dikosongkan dan status pendaftaran diubah menjadi dilepas.
+              </p>
+              <Label htmlFor="registration-release-reason">Alasan pelepasan (opsional)</Label>
+              <Textarea
+                id="registration-release-reason"
+                value={releaseReason}
+                onChange={(event) => setReleaseReason(event.target.value)}
+                placeholder="Misal: Pindah domisili, evaluasi akhir musim, atau kesepakatan bersama"
+                maxLength={500}
+              />
+            </div>
           ) : (
-            <p className="text-sm">Nomor punggung pemain akan dikosongkan dan status pendaftaran diubah menjadi dilepas.</p>
+            null
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setSelected(null)}>Batal</Button>
