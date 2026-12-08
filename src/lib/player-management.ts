@@ -33,6 +33,14 @@ export function validateJerseyNumber(num: number | null): string | null {
   return null;
 }
 
+export function validateTeamName(name: string): string | null {
+  return name.trim().length >= 3 ? null : "Nama tim minimal 3 karakter.";
+}
+
+export function canReleaseRegistration(status: string): boolean {
+  return status === "approved";
+}
+
 export function maskMinorName(fullName: string): string {
   return fullName
     .trim()

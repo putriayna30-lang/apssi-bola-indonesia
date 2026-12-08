@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(8);
+select plan(14);
 
 insert into auth.users (
 	id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -90,6 +90,34 @@ select throws_ok(
 	'Tindakan registrasi tidak valid.',
 	'action NULL ditolak'
 );
+select throws_ok(
+	$$select public.register_player_to_team('a3000000-0000-4000-8000-000000000001', 'a1000000-0000-4000-8000-000000000005', null, null, null)$$,
+	'23505',
+	'Pemain sudah memiliki pendaftaran aktif atau menunggu pada tim ini.',
+	'pemain yang sama tidak dapat didaftarkan ulang ke tim yang sama'
+);
+select lives_ok(
+	$$select public.approve_player_registration('a8000000-0000-4000-8000-000000000001', 'released', null, null)$$,
+	'pengurus dapat melepas pemain yang disetujui'
+);
+select results_eq(
+	$$select status::text, jersey_number from public.player_registrations where id = 'a8000000-0000-4000-8000-000000000001'$$,
+	$$values ('released'::text, null::integer)$$,
+	'pemain yang dilepas berstatus released dan nomor punggung dikosongkan'
+);
+select lives_ok(
+	$$select public.approve_player_registration('a8000000-0000-4000-8000-000000000005', 'update_jersey', 8, null)$$,
+	'pengurus dapat mengganti nomor punggung pemain disetujui'
+);
+select results_eq(
+	$$select jersey_number from public.player_registrations where id = 'a8000000-0000-4000-8000-000000000005'$$,
+	$$values (8::integer)$$,
+	'nomor punggung pemain tersimpan dengan nilai baru'
+);
+select lives_ok(
+	$$select public.create_club_team('a2000000-0000-4000-8000-000000000001', (select id from public.age_categories where code = 'U13'), 'Klub A U-13 Baru', 'male')$$,
+	'pengurus klub dapat membuat tim baru melalui RPC'
+);
 
 select set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000002', true);
 select lives_ok(
@@ -115,7 +143,7 @@ select isnt_empty(
 );
 select results_eq(
 	$$select pending_count, approved_count from public.get_club_registration_counts('a2000000-0000-4000-8000-000000000001')$$,
-	$$values (1::bigint, 2::bigint)$$,
+	$$values (1::bigint, 1::bigint)$$,
 	'hitungan ringkas status pendaftaran akurat'
 );
 

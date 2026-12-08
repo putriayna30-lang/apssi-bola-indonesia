@@ -81,3 +81,11 @@
 - [x] Migration Sprint 9 diterapkan ke Supabase eksternal dan tipe TypeScript digenerate ulang.
 - [x] Vitest: seluruh 47 tes lulus.
 - [ ] Jalankan pgTAP Sprint 9 secara lokal setelah Docker Desktop tersedia; `supabase test db` terhenti karena Docker daemon tidak berjalan.
+
+## Sprint 9.1 — Operasi Tim dan Pencegahan Registrasi Ganda
+
+- [x] Migration additive: pendaftaran aktif unik per tim, aksi release/ganti nomor teraudit, dan RPC pembuatan tim dengan otorisasi pengurus.
+- [x] Portal klub: aksi pemain disetujui dan dialog pembuatan tim dengan kategori umur serta gender.
+- [x] Vitest: seluruh 49 tes lulus.
+- [x] Migration diterapkan ke Supabase eksternal dan tipe TypeScript digenerate ulang dari schema remote.
+- [ ] Jalankan pgTAP Sprint 9 pada database lokal/terisolasi; jangan jalankan fixture ke production tanpa otorisasi test tersendiri.

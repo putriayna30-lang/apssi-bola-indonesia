@@ -960,6 +960,15 @@ export type Database = {
           status: string
         }[]
       }
+      create_club_team: {
+        Args: {
+          _age_category_id: string
+          _gender?: string
+          _name: string
+          _organization_id: string
+        }
+        Returns: string
+      }
       get_club_registration_counts: {
         Args: { _organization_id: string }
         Returns: {

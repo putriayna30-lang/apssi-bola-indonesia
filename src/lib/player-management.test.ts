@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   canApproveRegistration,
+  canReleaseRegistration,
   isPlayerEligibleForCategory,
   maskMinorName,
   validateJerseyNumber,
   validatePlayerPosition,
   validateRejectionReason,
+  validateTeamName,
 } from "./player-management";
 
 const today = new Date("2026-12-07T12:00:00");
@@ -53,5 +55,17 @@ describe("player management rules", () => {
   it("requires a rejection reason of at least ten trimmed characters", () => {
     expect(validateRejectionReason(" terlalu ")).not.toBeNull();
     expect(validateRejectionReason("Dokumen kurang jelas")).toBeNull();
+  });
+
+  it("validates new team names after trimming whitespace", () => {
+    expect(validateTeamName(" U13 ")).toBeNull();
+    expect(validateTeamName("  ")).not.toBeNull();
+    expect(validateTeamName("AB")).not.toBeNull();
+  });
+
+  it("allows releasing approved registrations only", () => {
+    expect(canReleaseRegistration("approved")).toBe(true);
+    expect(canReleaseRegistration("pending")).toBe(false);
+    expect(canReleaseRegistration("released")).toBe(false);
   });
 });
