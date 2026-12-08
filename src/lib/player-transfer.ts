@@ -3,6 +3,11 @@ export type MovementBadge = {
   variant: "default" | "secondary" | "outline";
 };
 
+export type RegistrationStatusBadge = {
+  label: string;
+  variant: "default" | "secondary" | "outline" | "destructive";
+};
+
 function parseIsoDate(value: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const [yearPart, monthPart, dayPart] = value.split("-");
@@ -36,4 +41,32 @@ export function formatMovementBadge(type: string): MovementBadge {
   if (type === "permanent") return { label: "Transfer Permanen", variant: "default" };
   if (type === "loan") return { label: "Pinjaman", variant: "secondary" };
   return { label: "Perpindahan", variant: "outline" };
+}
+
+export function formatRegistrationStatus(status: string): RegistrationStatusBadge {
+  switch (status) {
+    case "approved":
+      return { label: "Disetujui", variant: "secondary" };
+    case "pending":
+      return { label: "Menunggu Persetujuan", variant: "outline" };
+    case "rejected":
+      return { label: "Ditolak", variant: "destructive" };
+    case "released":
+      return { label: "Dilepas", variant: "outline" };
+    case "transferred":
+      return { label: "Ditransfer", variant: "outline" };
+    case "draft":
+      return { label: "Draf", variant: "outline" };
+    default:
+      return { label: status, variant: "outline" };
+  }
+}
+
+export function checkDateOverlap(startA: string, endA: string, startB: string, endB: string): boolean {
+  const sA = parseIsoDate(startA);
+  const eA = parseIsoDate(endA);
+  const sB = parseIsoDate(startB);
+  const eB = parseIsoDate(endB);
+  if (sA === null || eA === null || sB === null || eB === null) return false;
+  return sA <= eB && eA >= sB;
 }

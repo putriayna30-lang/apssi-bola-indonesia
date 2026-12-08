@@ -22,6 +22,7 @@ import { isIdentityProfileLocked, profileNameChangeError } from "@/lib/identity-
 import { legalCorrectionExtension, nameCorrectionNameError, nameCorrectionReasonError, validateLegalCorrectionFile } from "@/lib/name-correction";
 import { normalizeIndonesianPhone, validateIndonesianPhone, validateOtpCode } from "@/lib/contact-verification";
 import { calculateAge } from "@/lib/player-management";
+import { formatRegistrationStatus } from "@/lib/player-transfer";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
@@ -519,7 +520,10 @@ function Profile() {
                         <span className="text-[10px] text-muted-foreground">Permanen</span>
                       )}
                     </div>
-                    <span className="text-xs font-semibold">{registration.status}</span>
+                    {(() => {
+                      const statusBadge = formatRegistrationStatus(registration.status);
+                      return <Badge variant={statusBadge.variant} className="text-[11px]">{statusBadge.label}</Badge>;
+                    })()}
                   </div>
                 ))}
               </div>

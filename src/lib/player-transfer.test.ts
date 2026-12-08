@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { canApproveTransfer, canCancelTransfer, formatMovementBadge, validateTransferDates } from "./player-transfer";
+import {
+  canApproveTransfer,
+  canCancelTransfer,
+  checkDateOverlap,
+  formatMovementBadge,
+  formatRegistrationStatus,
+  validateTransferDates,
+} from "./player-transfer";
 
 describe("player transfer rules", () => {
   it("requires both loan dates", () => {
@@ -36,5 +43,19 @@ describe("player transfer rules", () => {
     expect(formatMovementBadge("permanent")).toEqual({ label: "Transfer Permanen", variant: "default" });
     expect(formatMovementBadge("loan")).toEqual({ label: "Pinjaman", variant: "secondary" });
     expect(formatMovementBadge("unknown")).toEqual({ label: "Perpindahan", variant: "outline" });
+  });
+
+  it("translates raw database registration status into localized labels", () => {
+    expect(formatRegistrationStatus("approved")).toEqual({ label: "Disetujui", variant: "secondary" });
+    expect(formatRegistrationStatus("pending")).toEqual({ label: "Menunggu Persetujuan", variant: "outline" });
+    expect(formatRegistrationStatus("rejected")).toEqual({ label: "Ditolak", variant: "destructive" });
+    expect(formatRegistrationStatus("released")).toEqual({ label: "Dilepas", variant: "outline" });
+    expect(formatRegistrationStatus("transferred")).toEqual({ label: "Ditransfer", variant: "outline" });
+  });
+
+  it("detects date overlap for loans accurately", () => {
+    expect(checkDateOverlap("2026-06-01", "2026-06-15", "2026-06-10", "2026-06-25")).toBe(true);
+    expect(checkDateOverlap("2026-06-01", "2026-06-10", "2026-06-11", "2026-06-20")).toBe(false);
+    expect(checkDateOverlap("2026-06-01", "2026-06-10", "2026-06-10", "2026-06-20")).toBe(true);
   });
 });

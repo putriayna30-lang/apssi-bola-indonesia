@@ -96,3 +96,21 @@
 - [x] Portal transfer masuk/keluar, pengajuan via Football ID, pilihan consent wali, keputusan klub asal, serta badge tanggal akhir pinjaman pada skuad.
 - [x] Migration diterapkan ke Supabase eksternal dan tipe TypeScript digenerate ulang.
 - [x] Vitest: seluruh 54 tes lulus; `tsc --noEmit` dan production build berhasil.
+
+## Sprint 10.1 — Integritas Multi-Klub, Pembatalan Transfer, dan Badge Roster Publik
+
+- [x] Registrasi mandiri ditolak jika atlet memiliki registrasi permanen aktif atau permohonan pending di klub lain.
+- [x] Klub pemohon dapat membatalkan transfer/peminjaman berstatus menunggu klub asal.
+- [x] Roster publik menampilkan badge pinjaman dan menyaring pinjaman yang sudah melewati masa berlaku.
+- [x] Pelepasan pinjaman memperbarui transfer terkait menjadi selesai.
+- [x] Migration dan tipe TypeScript diterapkan pada Supabase eksternal.
+
+## Sprint 10.2 — Operasional Transfer, Auto-Expire, Anti-Tabrakan, Status Lokal, dan PDF
+
+- [x] RPC `request_player_transfer` mencegah tabrakan rentang tanggal pinjaman dan transfer permanen selama pinjaman aktif.
+- [x] RPC `expire_concluded_loans` melepas registrasi pinjaman kedaluwarsa dan menyelesaikan transfer terkait.
+- [x] Status registrasi profil atlet ditampilkan dalam Bahasa Indonesia yang informatif.
+- [x] Portal klub menyediakan sinkronisasi masa pinjaman dan unduh surat rekomendasi mutasi/peminjaman PDF.
+- [x] Surat PDF menyediakan kop APSSI dan QR verifikasi melalui halaman `/verifikasi`.
+- [x] Unit test overlap/status dan skrip pgTAP Sprint 10.2 tersedia.
+- [ ] Migration diterapkan dan tipe TypeScript digenerate dari database eksternal.

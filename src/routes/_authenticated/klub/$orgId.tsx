@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
-import { ArrowLeft, LoaderCircle, ShieldAlert } from "lucide-react";
+import { ArrowLeft, FileDown, LoaderCircle, RefreshCw, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { canApproveRegistration, canReleaseRegistration, validateJerseyNumber, validateRejectionReason, validateTeamName } from "@/lib/player-management";
 import { canApproveTransfer, canCancelTransfer, formatMovementBadge, validateTransferDates } from "@/lib/player-transfer";
+import { exportTransferRecommendationPdf } from "@/lib/transfer-pdf-export";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 const searchSchema = z.object({
@@ -320,6 +321,23 @@ function ClubOrganizationPortal() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Gagal membatalkan permohonan."),
   });
 
+  const expireLoansMutation = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await rpcClient.rpc("expire_concluded_loans", {
+        _organization_id: orgId,
+      });
+      if (error) throw error;
+      return Number(data ?? 0);
+    },
+    onSuccess: (count) => {
+      void queryClient.invalidateQueries({ queryKey: ["club-queue", orgId] });
+      void queryClient.invalidateQueries({ queryKey: ["club-transfers", orgId] });
+      void queryClient.invalidateQueries({ queryKey: ["club-registration-counts", orgId] });
+      toast.success(count > 0 ? `${count} atlet pinjaman yang telah melewati masa berlaku berhasil diperbarui statusnya.` : "Seluruh masa pinjaman pemain masih berlaku.");
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Gagal memeriksa masa pinjaman."),
+  });
+
   const review = useMutation({
     mutationFn: async () => {
       if (!selected) throw new Error("Pilih registrasi yang akan diproses.");
@@ -530,6 +548,17 @@ function ClubOrganizationPortal() {
                   Permohonan Keluar
                 </Button>
               </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-8 text-xs text-muted-foreground"
+                disabled={expireLoansMutation.isPending}
+                onClick={() => expireLoansMutation.mutate()}
+              >
+                <RefreshCw className={`mr-1.5 size-3.5 ${expireLoansMutation.isPending ? "animate-spin" : ""}`} aria-hidden />
+                Cek Masa Pinjaman
+              </Button>
               <Button type="button" onClick={() => {
                 setFootballIdCode("");
                 setTargetTeamId("");
@@ -600,6 +629,44 @@ function ClubOrganizationPortal() {
                           </Button>
                           <Button type="button" size="sm" variant="destructive" onClick={() => { setSelectedTransfer(row); setTransferAction("rejected"); setOriginNotes(""); }}>
                             Tolak Permohonan
+                          </Button>
+                        </div>
+                      ) : null}
+                      {row.status === "approved" ? (
+                        <div className="flex flex-wrap gap-2 border-t pt-3">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="text-xs"
+                            onClick={async () => {
+                              try {
+                                await exportTransferRecommendationPdf({
+                                  transferId: row.transfer_id,
+                                  playerName: row.player_full_name,
+                                  footballIdCode: row.football_id_code,
+                                  playerAge: row.player_age,
+                                  movementType: row.movement_type,
+                                  fromTeamName: row.from_team_name,
+                                  fromOrgName: row.from_org_name,
+                                  toTeamName: row.to_team_name,
+                                  toOrgName: row.to_org_name,
+                                  targetJerseyNumber: row.target_jersey_number,
+                                  targetPosition: row.target_position,
+                                  tournamentName: row.tournament_name,
+                                  loanStartDate: row.loan_start_date,
+                                  loanEndDate: row.loan_end_date,
+                                  applicantNotes: row.applicant_notes,
+                                  originNotes: row.origin_notes,
+                                });
+                                toast.success("Surat rekomendasi mutasi/pinjaman berhasil diunduh.");
+                              } catch (error) {
+                                toast.error(error instanceof Error ? error.message : "Gagal mencetak surat.");
+                              }
+                            }}
+                          >
+                            <FileDown className="mr-1.5 size-3.5" aria-hidden />
+                            Unduh Surat Mutasi (PDF)
                           </Button>
                         </div>
                       ) : null}
