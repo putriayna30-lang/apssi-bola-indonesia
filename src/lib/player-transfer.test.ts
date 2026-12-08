@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { canApproveTransfer, formatMovementBadge, validateTransferDates } from "./player-transfer";
+
+describe("player transfer rules", () => {
+  it("requires both loan dates", () => {
+    expect(validateTransferDates()).toBe("Tanggal mulai dan selesai peminjaman wajib diisi.");
+    expect(validateTransferDates("2026-06-01")).toBe("Tanggal mulai dan selesai peminjaman wajib diisi.");
+    expect(validateTransferDates(null, "2026-06-02")).toBe("Tanggal mulai dan selesai peminjaman wajib diisi.");
+  });
+
+  it("rejects malformed or impossible calendar dates", () => {
+    expect(validateTransferDates("2026-02-30", "2026-03-01")).toBe("Format tanggal peminjaman tidak valid.");
+    expect(validateTransferDates("2026-06-01", "not-a-date")).toBe("Format tanggal peminjaman tidak valid.");
+  });
+
+  it("requires the loan end date to be after its start date", () => {
+    expect(validateTransferDates("2026-06-02", "2026-06-02")).toBe("Tanggal selesai peminjaman harus setelah tanggal mulai.");
+    expect(validateTransferDates("2026-06-03", "2026-06-02")).toBe("Tanggal selesai peminjaman harus setelah tanggal mulai.");
+    expect(validateTransferDates("2026-06-02", "2026-06-03")).toBeNull();
+  });
+
+  it("only allows pending-origin requests to be approved", () => {
+    expect(canApproveTransfer("pending_origin")).toBe(true);
+    expect(canApproveTransfer("approved")).toBe(false);
+    expect(canApproveTransfer("rejected")).toBe(false);
+  });
+
+  it("formats movement types with a fallback badge", () => {
+    expect(formatMovementBadge("permanent")).toEqual({ label: "Transfer Permanen", variant: "default" });
+    expect(formatMovementBadge("loan")).toEqual({ label: "Pinjaman", variant: "secondary" });
+    expect(formatMovementBadge("unknown")).toEqual({ label: "Perpindahan", variant: "outline" });
+  });
+});

@@ -659,12 +659,15 @@ export type Database = {
           guardian_consent_id: string | null
           id: string
           jersey_number: number | null
+          loan_end_date: string | null
           notes: string | null
           player_id: string
           position: string | null
           registered_at: string
+          registration_type: string
           status: string
           team_id: string
+          transfer_id: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -675,12 +678,15 @@ export type Database = {
           guardian_consent_id?: string | null
           id?: string
           jersey_number?: number | null
+          loan_end_date?: string | null
           notes?: string | null
           player_id: string
           position?: string | null
           registered_at?: string
+          registration_type?: string
           status?: string
           team_id: string
+          transfer_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -690,15 +696,25 @@ export type Database = {
           guardian_consent_id?: string | null
           id?: string
           jersey_number?: number | null
+          loan_end_date?: string | null
           notes?: string | null
           player_id?: string
           position?: string | null
           registered_at?: string
+          registration_type?: string
           status?: string
           team_id?: string
+          transfer_id?: string | null
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "fk_player_registrations_transfer"
+            columns: ["transfer_id"]
+            isOneToOne: false
+            referencedRelation: "player_transfers"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "player_registrations_approved_by_fkey"
             columns: ["approved_by"]
@@ -723,6 +739,119 @@ export type Database = {
           {
             foreignKeyName: "player_registrations_team_id_fkey"
             columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_transfers: {
+        Row: {
+          applicant_notes: string | null
+          created_at: string
+          created_by: string
+          from_organization_id: string
+          from_team_id: string
+          guardian_consent_id: string | null
+          id: string
+          loan_end_date: string | null
+          loan_start_date: string | null
+          movement_type: string
+          origin_notes: string | null
+          player_id: string
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+          target_jersey_number: number | null
+          target_position: string
+          to_organization_id: string
+          to_team_id: string
+          tournament_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          applicant_notes?: string | null
+          created_at?: string
+          created_by: string
+          from_organization_id: string
+          from_team_id: string
+          guardian_consent_id?: string | null
+          id?: string
+          loan_end_date?: string | null
+          loan_start_date?: string | null
+          movement_type: string
+          origin_notes?: string | null
+          player_id: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          target_jersey_number?: number | null
+          target_position?: string
+          to_organization_id: string
+          to_team_id: string
+          tournament_name?: string | null
+        }
+        Update: {
+          applicant_notes?: string | null
+          created_at?: string
+          created_by?: string
+          from_organization_id?: string
+          from_team_id?: string
+          guardian_consent_id?: string | null
+          id?: string
+          loan_end_date?: string | null
+          loan_start_date?: string | null
+          movement_type?: string
+          origin_notes?: string | null
+          player_id?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          target_jersey_number?: number | null
+          target_position?: string
+          to_organization_id?: string
+          to_team_id?: string
+          tournament_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_transfers_from_organization_id_fkey"
+            columns: ["from_organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_transfers_from_team_id_fkey"
+            columns: ["from_team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_transfers_guardian_consent_id_fkey"
+            columns: ["guardian_consent_id"]
+            isOneToOne: false
+            referencedRelation: "consents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_transfers_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_transfers_to_organization_id_fkey"
+            columns: ["to_organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_transfers_to_team_id_fkey"
+            columns: ["to_team_id"]
             isOneToOne: false
             referencedRelation: "teams"
             referencedColumns: ["id"]
@@ -935,6 +1064,10 @@ export type Database = {
             }
             Returns: undefined
           }
+      approve_player_transfer_origin: {
+        Args: { _action: string; _origin_notes?: string; _transfer_id: string }
+        Returns: boolean
+      }
       assign_identity_verification_scope: {
         Args: { _approval_id: string; _organization: string }
         Returns: undefined
@@ -984,16 +1117,45 @@ export type Database = {
           football_id_code: string
           guardian_verified: boolean
           is_minor: boolean
+          loan_end_date: string
           notes: string
           player_age: number
           player_full_name: string
           position: string
           registered_at: string
           registration_id: string
+          registration_type: string
           requested_jersey: number
           status: string
           team_id: string
           team_name: string
+        }[]
+      }
+      get_club_transfers_queue: {
+        Args: { _organization_id: string; _scope: string }
+        Returns: {
+          applicant_notes: string
+          created_at: string
+          football_id_code: string
+          from_org_name: string
+          from_team_id: string
+          from_team_name: string
+          is_minor: boolean
+          loan_end_date: string
+          loan_start_date: string
+          movement_type: string
+          origin_notes: string
+          player_age: number
+          player_full_name: string
+          player_id: string
+          status: string
+          target_jersey_number: number
+          target_position: string
+          to_org_name: string
+          to_team_id: string
+          to_team_name: string
+          tournament_name: string
+          transfer_id: string
         }[]
       }
       get_duplicate_investigation_details: {
@@ -1072,6 +1234,23 @@ export type Database = {
         }
         Returns: undefined
       }
+      lookup_player_for_transfer: {
+        Args: { _football_id_code: string; _to_team_id: string }
+        Returns: {
+          consent_granted_at: string
+          football_id_code: string
+          from_organization_id: string
+          from_team_id: string
+          from_team_name: string
+          guardian_consent_id: string
+          guardian_name: string
+          guardian_relationship: string
+          is_minor: boolean
+          player_age: number
+          player_full_name: string
+          player_id: string
+        }[]
+      }
       manage_football_id_status: {
         Args: {
           _football_id: string
@@ -1094,6 +1273,22 @@ export type Database = {
       request_phone_verification_otp: {
         Args: { _phone: string }
         Returns: Json
+      }
+      request_player_transfer: {
+        Args: {
+          _applicant_notes?: string
+          _from_team_id: string
+          _guardian_consent_id?: string
+          _loan_end_date?: string
+          _loan_start_date?: string
+          _movement_type: string
+          _player_id: string
+          _target_jersey_number?: number
+          _target_position?: string
+          _to_team_id: string
+          _tournament_name?: string
+        }
+        Returns: string
       }
       resolve_identity_duplicate: {
         Args: {

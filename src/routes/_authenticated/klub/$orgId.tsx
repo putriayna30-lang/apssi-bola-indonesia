@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PageHeader } from "@/components/AppShell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -16,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { canApproveRegistration, canReleaseRegistration, validateJerseyNumber, validateRejectionReason, validateTeamName } from "@/lib/player-management";
+import { canApproveTransfer, formatMovementBadge, validateTransferDates } from "@/lib/player-transfer";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 const searchSchema = z.object({
@@ -38,6 +40,48 @@ type QueueRow = {
   registered_at: string;
   guardian_verified: boolean;
   football_id_code: string;
+  registration_type: "permanent" | "loan";
+  loan_end_date: string | null;
+};
+
+type TransferQueueRow = {
+  transfer_id: string;
+  player_id: string;
+  player_full_name: string;
+  player_age: number;
+  is_minor: boolean;
+  football_id_code: string;
+  movement_type: "permanent" | "loan";
+  from_team_id: string;
+  from_team_name: string;
+  from_org_name: string;
+  to_team_id: string;
+  to_team_name: string;
+  to_org_name: string;
+  target_jersey_number: number | null;
+  target_position: string;
+  tournament_name: string | null;
+  loan_start_date: string | null;
+  loan_end_date: string | null;
+  status: string;
+  applicant_notes: string | null;
+  origin_notes: string | null;
+  created_at: string;
+};
+
+type TransferLookupRow = {
+  player_id: string;
+  player_full_name: string;
+  player_age: number;
+  is_minor: boolean;
+  football_id_code: string;
+  from_team_id: string;
+  from_team_name: string;
+  from_organization_id: string;
+  guardian_consent_id: string | null;
+  guardian_name: string | null;
+  guardian_relationship: string | null;
+  consent_granted_at: string | null;
 };
 
 function queueQuery(orgId: string) {
@@ -51,12 +95,26 @@ function queueQuery(orgId: string) {
   };
 }
 
+function transferQueueQuery(orgId: string, scope: "incoming" | "outgoing") {
+  return {
+    queryKey: ["club-transfers", orgId, scope],
+    queryFn: async (): Promise<TransferQueueRow[]> => {
+      const { data, error } = await rpcClient.rpc("get_club_transfers_queue", {
+        _organization_id: orgId,
+        _scope: scope,
+      });
+      if (error) throw error;
+      return (data ?? []) as TransferQueueRow[];
+    },
+  };
+}
+
 const teamsQuery = (orgId: string) => ({
   queryKey: ["club-teams", orgId],
   queryFn: async () => {
     const { data, error } = await rpcClient
       .from("teams")
-      .select("id,name,age_categories(code,name)")
+        .select("id,name,organization_id,age_categories(code,name)")
       .eq("organization_id", orgId)
       .eq("is_active", true)
       .order("name");
@@ -97,6 +155,9 @@ function ClubOrganizationPortal() {
   const queue = useQuery(queueQuery(orgId));
   const teams = useQuery(teamsQuery(orgId));
   const ageCategories = useQuery(ageCategoriesQuery);
+  const [portalTab, setPortalTab] = useState<"roster" | "transfers">("roster");
+  const [transferScope, setTransferScope] = useState<"incoming" | "outgoing">("incoming");
+  const transferQueue = useQuery({ ...transferQueueQuery(orgId, transferScope), enabled: portalTab === "transfers" });
   const [selected, setSelected] = useState<QueueRow | null>(null);
   const [decision, setDecision] = useState<"approved" | "rejected" | "released" | "update_jersey">("approved");
   const [jersey, setJersey] = useState("");
@@ -106,6 +167,22 @@ function ClubOrganizationPortal() {
   const [newTeamName, setNewTeamName] = useState("");
   const [newTeamCategory, setNewTeamCategory] = useState("");
   const [newTeamGender, setNewTeamGender] = useState<"male" | "female" | "mixed">("male");
+  const [transferDialogOpen, setTransferDialogOpen] = useState(false);
+  const [footballIdCode, setFootballIdCode] = useState("");
+  const [targetTeamId, setTargetTeamId] = useState("");
+  const [movementType, setMovementType] = useState<"permanent" | "loan">("permanent");
+  const [targetJersey, setTargetJersey] = useState("");
+  const [targetPosition, setTargetPosition] = useState("MF");
+  const [tournamentName, setTournamentName] = useState("");
+  const [loanStartDate, setLoanStartDate] = useState("");
+  const [loanEndDate, setLoanEndDate] = useState("");
+  const [applicantNotes, setApplicantNotes] = useState("");
+  const [lookupRows, setLookupRows] = useState<TransferLookupRow[]>([]);
+  const [originTeamId, setOriginTeamId] = useState("");
+  const [guardianConsentId, setGuardianConsentId] = useState("");
+  const [selectedTransfer, setSelectedTransfer] = useState<TransferQueueRow | null>(null);
+  const [transferAction, setTransferAction] = useState<"approved" | "rejected">("approved");
+  const [originNotes, setOriginNotes] = useState("");
 
   function updateSearch(next: { status?: "pending" | "approved" | "rejected" | "released"; team?: string; category?: string }) {
     void navigate({
@@ -116,6 +193,110 @@ function ClubOrganizationPortal() {
       }),
     });
   }
+
+  const lookupPlayer = useMutation({
+    mutationFn: async () => {
+      if (!targetTeamId) throw new Error("Pilih tim tujuan terlebih dahulu.");
+      if (!footballIdCode.trim()) throw new Error("Masukkan kode Football ID pemain.");
+      const { data, error } = await rpcClient.rpc("lookup_player_for_transfer", {
+        _to_team_id: targetTeamId,
+        _football_id_code: footballIdCode.trim(),
+      });
+      if (error) throw error;
+      const rows = (data ?? []) as TransferLookupRow[];
+      if (rows.length === 0) throw new Error("Pemain dengan registrasi permanen aktif tidak ditemukan.");
+      return rows;
+    },
+    onSuccess: (rows) => {
+      setLookupRows(rows);
+      const originTeams = [...new Map(rows.map((row) => [row.from_team_id, row])).values()];
+      setOriginTeamId(originTeams[0]?.from_team_id ?? "");
+      const consents = [...new Map(rows.filter((row) => row.guardian_consent_id).map((row) => [row.guardian_consent_id, row])).values()];
+      const onlyConsent = consents.length === 1 ? consents[0] : undefined;
+      setGuardianConsentId(onlyConsent?.guardian_consent_id ?? "");
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Pemain tidak dapat ditemukan."),
+  });
+
+  const requestTransfer = useMutation({
+    mutationFn: async () => {
+      const player = lookupRows[0];
+      if (!player) throw new Error("Cari pemain sebelum mengirim permohonan.");
+      const source = lookupRows.find((row) => row.from_team_id === originTeamId);
+      if (!source) throw new Error("Pilih klub asal yang valid.");
+      if (!targetTeamId) throw new Error("Pilih tim tujuan.");
+      if (movementType === "loan") {
+        const dateError = validateTransferDates(loanStartDate, loanEndDate);
+        if (dateError) throw new Error(dateError);
+        if (!tournamentName.trim()) throw new Error("Nama turnamen wajib diisi untuk peminjaman.");
+      }
+      const jersey = targetJersey.trim() ? Number(targetJersey) : null;
+      const jerseyError = validateJerseyNumber(jersey);
+      if (jerseyError) throw new Error(jerseyError);
+      if (player.is_minor && !lookupRows.some((row) => row.guardian_consent_id === guardianConsentId && guardianConsentId)) {
+        throw new Error("Pilih persetujuan digital dari wali sah terverifikasi.");
+      }
+      const { error } = await rpcClient.rpc("request_player_transfer", {
+        _player_id: player.player_id,
+        _from_team_id: source.from_team_id,
+        _to_team_id: targetTeamId,
+        _movement_type: movementType,
+        _target_jersey_number: jersey,
+        _target_position: targetPosition,
+        _tournament_name: movementType === "loan" ? tournamentName.trim() : null,
+        _loan_start_date: movementType === "loan" ? loanStartDate : null,
+        _loan_end_date: movementType === "loan" ? loanEndDate : null,
+        _guardian_consent_id: player.is_minor ? guardianConsentId : null,
+        _applicant_notes: applicantNotes.trim() || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      toast.success("Permohonan transfer/peminjaman dikirim ke klub asal.");
+      setTransferDialogOpen(false);
+      setFootballIdCode("");
+      setTargetTeamId("");
+      setMovementType("permanent");
+      setTargetJersey("");
+      setTargetPosition("MF");
+      setTournamentName("");
+      setLoanStartDate("");
+      setLoanEndDate("");
+      setApplicantNotes("");
+      setLookupRows([]);
+      setOriginTeamId("");
+      setGuardianConsentId("");
+      await queryClient.invalidateQueries({ queryKey: ["club-transfers", orgId] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Permohonan tidak dapat dikirim."),
+  });
+
+  const reviewTransfer = useMutation({
+    mutationFn: async () => {
+      if (!selectedTransfer || !canApproveTransfer(selectedTransfer.status)) {
+        throw new Error("Permohonan ini tidak lagi menunggu keputusan klub asal.");
+      }
+      if (transferAction === "rejected" && originNotes.trim().length < 10) {
+        throw new Error("Alasan penolakan wajib minimal 10 karakter.");
+      }
+      const { error } = await rpcClient.rpc("approve_player_transfer_origin", {
+        _transfer_id: selectedTransfer.transfer_id,
+        _action: transferAction,
+        _origin_notes: originNotes.trim() || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      toast.success(transferAction === "approved" ? "Surat izin perpindahan disetujui." : "Permohonan perpindahan ditolak.");
+      setSelectedTransfer(null);
+      setOriginNotes("");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["club-transfers", orgId] }),
+        queryClient.invalidateQueries({ queryKey: ["club-queue", orgId] }),
+      ]);
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Keputusan transfer tidak dapat disimpan."),
+  });
 
   const review = useMutation({
     mutationFn: async () => {
@@ -202,6 +383,12 @@ function ClubOrganizationPortal() {
     const categoryInfo = item.age_categories?.[0];
     return categoryInfo ? [categoryInfo.code, categoryInfo] as const : ["", { code: "", name: "" }] as const;
   })).values()].filter((item) => item.code);
+  const transferOriginTeams = [...new Map(lookupRows.map((row) => [row.from_team_id, row])).values()];
+  const transferConsentChoices = [...new Map(
+    lookupRows.filter((row) => row.guardian_consent_id).map((row) => [row.guardian_consent_id, row]),
+  ).values()];
+  const transferPlayer = lookupRows[0];
+  const destinationTeams = teams.data ?? [];
 
   return (
     <div>
@@ -211,6 +398,17 @@ function ClubOrganizationPortal() {
           <ArrowLeft className="size-4" aria-hidden /> Portal Klub
         </Link>
 
+        <div className="flex gap-2 border-b pb-3" role="tablist" aria-label="Modul organisasi klub">
+          <Button type="button" variant={portalTab === "roster" ? "default" : "outline"} role="tab" aria-selected={portalTab === "roster"} onClick={() => setPortalTab("roster")}>
+            Registrasi &amp; Skuad
+          </Button>
+          <Button type="button" variant={portalTab === "transfers" ? "default" : "outline"} role="tab" aria-selected={portalTab === "transfers"} onClick={() => setPortalTab("transfers")}>
+            Transfer &amp; Peminjaman
+          </Button>
+        </div>
+
+        {portalTab === "roster" ? (
+          <>
         <div className="flex gap-2 overflow-x-auto border-b pb-3" role="tablist" aria-label="Status registrasi">
           {(["pending", "approved", "rejected", "released"] as const).map((value) => (
             <Button key={value} type="button" size="sm" variant={status === value ? "default" : "outline"} role="tab" aria-selected={status === value} onClick={() => updateSearch({ status: value })}>
@@ -253,6 +451,11 @@ function ClubOrganizationPortal() {
                   <div>
                     <p className="font-semibold">{row.player_full_name}</p>
                     <p className="text-xs text-muted-foreground">{row.team_name} · {row.age_category_code} · Usia {row.player_age} tahun</p>
+                    {row.registration_type === "loan" ? (
+                      <Badge className="mt-1 border-orange-300 bg-orange-100 text-orange-900 hover:bg-orange-100">
+                        Pinjaman s/d {row.loan_end_date ? new Date(`${row.loan_end_date}T00:00:00`).toLocaleDateString("id-ID") : "tanggal belum ditentukan"}
+                      </Badge>
+                    ) : null}
                   </div>
                   {row.is_minor ? <span className="rounded-sm bg-sky-100 px-2 py-1 text-xs font-semibold text-sky-900">🛡️ Atlet Anak</span> : null}
                 </div>
@@ -292,6 +495,98 @@ function ClubOrganizationPortal() {
               </li>
             ))}
           </ul>
+        )}
+          </>
+        ) : (
+          <section className="space-y-4" aria-label="Transfer dan peminjaman pemain">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex gap-2" role="tablist" aria-label="Arah permohonan transfer">
+                <Button type="button" size="sm" variant={transferScope === "incoming" ? "default" : "outline"} role="tab" aria-selected={transferScope === "incoming"} onClick={() => setTransferScope("incoming")}>
+                  Permohonan Masuk
+                </Button>
+                <Button type="button" size="sm" variant={transferScope === "outgoing" ? "default" : "outline"} role="tab" aria-selected={transferScope === "outgoing"} onClick={() => setTransferScope("outgoing")}>
+                  Permohonan Keluar
+                </Button>
+              </div>
+              <Button type="button" onClick={() => {
+                setFootballIdCode("");
+                setTargetTeamId("");
+                setMovementType("permanent");
+                setTargetJersey("");
+                setTargetPosition("MF");
+                setTournamentName("");
+                setLoanStartDate("");
+                setLoanEndDate("");
+                setApplicantNotes("");
+                setLookupRows([]);
+                setOriginTeamId("");
+                setGuardianConsentId("");
+                setTransferDialogOpen(true);
+              }}>
+                + Ajukan Transfer / Pinjam Pemain
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {transferScope === "incoming" ? "Klub asal menerima permohonan dari klub lain." : "Permohonan yang diajukan ke klub asal lain."}
+            </p>
+
+            {transferQueue.isPending ? (
+              <p className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" aria-hidden /> Memuat antrean transfer...</p>
+            ) : transferQueue.isError ? (
+              <Alert variant="destructive"><ShieldAlert className="size-4" aria-hidden /><AlertTitle>Antrean transfer tidak tersedia</AlertTitle><AlertDescription>{transferQueue.error.message}</AlertDescription></Alert>
+            ) : !transferQueue.data?.length ? (
+              <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Belum ada permohonan transfer atau peminjaman.</div>
+            ) : (
+              <ul className="space-y-3">
+                {transferQueue.data.map((row) => {
+                  const movementBadge = formatMovementBadge(row.movement_type);
+                  const statusLabels: Record<string, string> = {
+                    pending_origin: "Menunggu klub asal",
+                    approved: "Disetujui",
+                    rejected: "Ditolak",
+                    cancelled: "Dibatalkan",
+                    completed: "Selesai",
+                  };
+                  return (
+                    <li key={row.transfer_id} className="space-y-3 rounded-lg border bg-card p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <p className="font-semibold">{row.player_full_name}</p>
+                          <p className="text-xs text-muted-foreground">Football ID {row.football_id_code} · Usia {row.player_age} tahun</p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <Badge variant={movementBadge.variant} className={row.movement_type === "loan" ? "border-orange-300 bg-orange-100 text-orange-900 hover:bg-orange-100" : ""}>
+                            {movementBadge.label}{row.movement_type === "loan" && row.loan_end_date ? ` s/d ${new Date(`${row.loan_end_date}T00:00:00`).toLocaleDateString("id-ID")}` : ""}
+                          </Badge>
+                          <Badge variant={row.status === "approved" ? "secondary" : "outline"}>{statusLabels[row.status] ?? row.status}</Badge>
+                        </div>
+                      </div>
+                      {row.is_minor ? <p className="text-xs font-medium text-sky-800">Atlet anak · permohonan dicatat pada log akses data sensitif</p> : null}
+                      <p className="text-sm">{row.from_team_name} ({row.from_org_name}) <span aria-hidden>→</span> {row.to_team_name} ({row.to_org_name})</p>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        <span>Nomor tujuan: {row.target_jersey_number ?? "Belum ditentukan"}</span>
+                        <span>Posisi: {row.target_position}</span>
+                        {row.movement_type === "loan" ? <span>Turnamen: {row.tournament_name ?? "Belum ditentukan"}</span> : null}
+                        {row.movement_type === "loan" && row.loan_start_date ? <span>Periode: {new Date(`${row.loan_start_date}T00:00:00`).toLocaleDateString("id-ID")} – {row.loan_end_date ? new Date(`${row.loan_end_date}T00:00:00`).toLocaleDateString("id-ID") : "-"}</span> : null}
+                      </div>
+                      {row.applicant_notes ? <p className="rounded-md bg-muted p-2.5 text-xs"><span className="font-semibold">Catatan pengajuan:</span> {row.applicant_notes}</p> : null}
+                      {row.origin_notes ? <p className="rounded-md bg-muted p-2.5 text-xs"><span className="font-semibold">Catatan klub asal:</span> {row.origin_notes}</p> : null}
+                      {transferScope === "incoming" && canApproveTransfer(row.status) ? (
+                        <div className="flex flex-wrap gap-2 border-t pt-3">
+                          <Button type="button" size="sm" onClick={() => { setSelectedTransfer(row); setTransferAction("approved"); setOriginNotes(""); }}>
+                            Setujui Surat Izin
+                          </Button>
+                          <Button type="button" size="sm" variant="destructive" onClick={() => { setSelectedTransfer(row); setTransferAction("rejected"); setOriginNotes(""); }}>
+                            Tolak Permohonan
+                          </Button>
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         )}
       </div>
 
@@ -384,6 +679,153 @@ function ClubOrganizationPortal() {
             <Button type="button" variant="outline" onClick={() => setCreateTeamOpen(false)}>Batal</Button>
             <Button type="button" disabled={createTeam.isPending || ageCategories.isPending} onClick={() => createTeam.mutate()}>
               {createTeam.isPending ? "Menyimpan…" : "Buat Tim"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={transferDialogOpen} onOpenChange={setTransferDialogOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Ajukan Transfer / Pinjaman</DialogTitle>
+            <DialogDescription>Permohonan akan dikirim kepada pengurus klub asal untuk persetujuan.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Tim tujuan</Label>
+              <Select value={targetTeamId} onValueChange={(value) => { setTargetTeamId(value); setLookupRows([]); setOriginTeamId(""); setGuardianConsentId(""); }}>
+                <SelectTrigger><SelectValue placeholder="Pilih tim tujuan di organisasi ini" /></SelectTrigger>
+                <SelectContent>
+                  {destinationTeams.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="transfer-football-id">Kode Football ID pemain</Label>
+              <div className="flex gap-2">
+                <Input id="transfer-football-id" value={footballIdCode} onChange={(event) => { setFootballIdCode(event.target.value.toUpperCase()); setLookupRows([]); }} placeholder="BID-2026-XXXXXXXX" maxLength={17} />
+                <Button type="button" variant="outline" disabled={lookupPlayer.isPending || !targetTeamId || !footballIdCode.trim()} onClick={() => lookupPlayer.mutate()}>
+                  {lookupPlayer.isPending ? "Mencari…" : "Cari"}
+                </Button>
+              </div>
+            </div>
+            {transferPlayer ? (
+              <div className="space-y-3 rounded-md border p-3">
+                <div>
+                  <p className="font-semibold">{transferPlayer.player_full_name}</p>
+                  <p className="text-xs text-muted-foreground">{transferPlayer.football_id_code} · Usia {transferPlayer.player_age} tahun</p>
+                </div>
+                {transferOriginTeams.length > 1 ? (
+                  <div className="space-y-2">
+                    <Label>Tim asal permanen</Label>
+                    <Select value={originTeamId} onValueChange={setOriginTeamId}>
+                      <SelectTrigger><SelectValue placeholder="Pilih tim asal" /></SelectTrigger>
+                      <SelectContent>
+                        {transferOriginTeams.map((item) => <SelectItem key={item.from_team_id} value={item.from_team_id}>{item.from_team_name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ) : <p className="text-xs text-muted-foreground">Klub asal: {transferOriginTeams[0]?.from_team_name}</p>}
+              </div>
+            ) : null}
+            <div className="space-y-2">
+              <Label>Tipe perpindahan</Label>
+              <div className="flex gap-2" role="radiogroup" aria-label="Tipe perpindahan">
+                <Button type="button" variant={movementType === "permanent" ? "default" : "outline"} role="radio" aria-checked={movementType === "permanent"} onClick={() => setMovementType("permanent")}>
+                  Transfer Permanen
+                </Button>
+                <Button type="button" variant={movementType === "loan" ? "default" : "outline"} role="radio" aria-checked={movementType === "loan"} onClick={() => setMovementType("loan")}>
+                  Peminjaman Turnamen
+                </Button>
+              </div>
+            </div>
+            {movementType === "loan" ? (
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-2 sm:col-span-3">
+                  <Label htmlFor="transfer-tournament">Nama turnamen</Label>
+                  <Input id="transfer-tournament" value={tournamentName} onChange={(event) => setTournamentName(event.target.value)} maxLength={150} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="transfer-loan-start">Tanggal mulai</Label>
+                  <Input id="transfer-loan-start" type="date" value={loanStartDate} onChange={(event) => setLoanStartDate(event.target.value)} />
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="transfer-loan-end">Tanggal selesai</Label>
+                  <Input id="transfer-loan-end" type="date" value={loanEndDate} onChange={(event) => setLoanEndDate(event.target.value)} />
+                </div>
+              </div>
+            ) : null}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="transfer-jersey">Nomor punggung target (1–99)</Label>
+                <Input id="transfer-jersey" inputMode="numeric" value={targetJersey} onChange={(event) => setTargetJersey(event.target.value.replace(/[^0-9]/g, ""))} />
+              </div>
+              <div className="space-y-2">
+                <Label>Posisi target</Label>
+                <Select value={targetPosition} onValueChange={setTargetPosition}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="GK">GK</SelectItem>
+                    <SelectItem value="DF">DF</SelectItem>
+                    <SelectItem value="MF">MF</SelectItem>
+                    <SelectItem value="FW">FW</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            {transferPlayer?.is_minor ? (
+              <div className="space-y-2">
+                <Label>Persetujuan wali sah terverifikasi</Label>
+                {transferConsentChoices.length > 0 ? (
+                  <Select value={guardianConsentId} onValueChange={setGuardianConsentId}>
+                    <SelectTrigger><SelectValue placeholder="Pilih persetujuan wali" /></SelectTrigger>
+                    <SelectContent>
+                      {transferConsentChoices.map((item) => <SelectItem key={item.guardian_consent_id!} value={item.guardian_consent_id!}>
+                        {item.guardian_name ?? "Wali terverifikasi"} · {item.guardian_relationship ?? "Wali"}
+                      </SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Alert variant="destructive"><AlertTitle>Consent wali belum tersedia</AlertTitle><AlertDescription>Atlet anak harus memiliki persetujuan digital yang cocok dengan data wali terverifikasi.</AlertDescription></Alert>
+                )}
+              </div>
+            ) : null}
+            <div className="space-y-2">
+              <Label htmlFor="transfer-applicant-notes">Catatan / surat pengantar</Label>
+              <Textarea id="transfer-applicant-notes" value={applicantNotes} onChange={(event) => setApplicantNotes(event.target.value)} maxLength={1000} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setTransferDialogOpen(false)}>Batal</Button>
+            <Button type="button" disabled={requestTransfer.isPending || !transferPlayer || (transferPlayer.is_minor && !guardianConsentId)} onClick={() => requestTransfer.mutate()}>
+              {requestTransfer.isPending ? "Mengirim…" : "Kirim Permohonan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(selectedTransfer)} onOpenChange={(open) => { if (!open) setSelectedTransfer(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{transferAction === "approved" ? "Setujui Surat Izin" : "Tolak Permohonan"}</DialogTitle>
+            <DialogDescription>{selectedTransfer?.player_full_name} · {selectedTransfer?.from_team_name} → {selectedTransfer?.to_team_name}</DialogDescription>
+          </DialogHeader>
+          {transferAction === "approved" ? (
+            <p className="text-sm text-muted-foreground">
+              {selectedTransfer?.movement_type === "permanent"
+                ? "Registrasi permanen pemain akan berpindah ke tim tujuan dan registrasi asal ditandai transferred."
+                : `Pemain akan dipinjamkan sampai ${selectedTransfer?.loan_end_date ?? "tanggal yang disepakati"}; registrasi klub asal tetap aktif.`}
+            </p>
+          ) : (
+            <div className="space-y-2">
+              <Label htmlFor="transfer-origin-reason">Alasan penolakan (minimal 10 karakter)</Label>
+              <Textarea id="transfer-origin-reason" value={originNotes} onChange={(event) => setOriginNotes(event.target.value)} maxLength={500} />
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setSelectedTransfer(null)}>Batal</Button>
+            <Button type="button" variant={transferAction === "rejected" ? "destructive" : "default"} disabled={reviewTransfer.isPending} onClick={() => reviewTransfer.mutate()}>
+              {reviewTransfer.isPending ? "Menyimpan…" : transferAction === "approved" ? "Konfirmasi Persetujuan" : "Konfirmasi Penolakan"}
             </Button>
           </DialogFooter>
         </DialogContent>

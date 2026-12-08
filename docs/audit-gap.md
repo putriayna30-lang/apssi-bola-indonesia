@@ -15,8 +15,8 @@
 | Organization                    | 30%    | organization_types, organization_units, approval keanggotaan                                                |
 | Governance                      | 5%     | organizational_positions, governance_approvals, approval_history, pemisahan scope PSSI/APSSI                |
 | Compliance                      | 0%     | audit_logs, consents, data_access_logs, safeguarding_reports                                                |
-| Player & Guardian               | 75%    | Profil pemain terikat Football ID, registrasi tim, kategori umur, dan consent wali tersedia; transfer masih belum tersedia |
-| Club                            | 70%    | teams, age_categories, antrean registrasi, portal klub, isolasi organisasi, dan roster publik tersedia      |
+| Player & Guardian               | 75%    | Profil pemain terikat Football ID, registrasi tim, kategori umur, consent wali, serta transfer permanen/pinjaman dengan persetujuan klub asal tersedia |
+| Club                            | 70%    | teams, age_categories, antrean registrasi, portal klub, isolasi organisasi, roster publik, dan portal transfer tersedia |
 | Coach (APSSI)                   | 0%     | coaches, coach_licenses, experiences, education_records                                                     |
 | Referee (PSSI)                  | 0%     | referees, referee_licenses, referee_assignments                                                             |
 | Competition & Match             | 0%     | competitions, competition_teams, rules, matches, officials, events, reports, results                        |
@@ -89,3 +89,10 @@
 - [x] Vitest: seluruh 49 tes lulus.
 - [x] Migration diterapkan ke Supabase eksternal dan tipe TypeScript digenerate ulang dari schema remote.
 - [ ] Jalankan pgTAP Sprint 9 pada database lokal/terisolasi; jangan jalankan fixture ke production tanpa otorisasi test tersendiri.
+
+## Sprint 10 — Mutasi, Transfer, dan Peminjaman Atlet
+
+- [x] Tabel transfer, registrasi permanen/pinjaman, RLS klub asal/tujuan, dan RPC request/approval/queue/lookup dengan audit dan safeguarding.
+- [x] Portal transfer masuk/keluar, pengajuan via Football ID, pilihan consent wali, keputusan klub asal, serta badge tanggal akhir pinjaman pada skuad.
+- [x] Migration diterapkan ke Supabase eksternal dan tipe TypeScript digenerate ulang.
+- [x] Vitest: seluruh 54 tes lulus; `tsc --noEmit` dan production build berhasil.
