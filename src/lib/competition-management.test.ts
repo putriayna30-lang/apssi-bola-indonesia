@@ -76,7 +76,7 @@ describe("competition-management helper unit tests", () => {
 
   it("maps DSP RPC payload into official print data", () => {
     const payload = {
-      header: { match_id: "match-1", match_number: 3, round_name: "Penyisihan", match_date: "2026-09-10T13:00:00Z", venue: "Stadion", competition_name: "Liga Pelajar", season: "2026", age_category: "U-15", match_player_count: 11, home_team_name: "Makassar FC", away_team_name: "Gowa United" },
+      header: { match_id: "match-1", competition_id: "competition-1", match_number: 3, round_name: "Penyisihan", match_date: "2026-09-10T13:00:00Z", venue: "Stadion", competition_name: "Liga Pelajar", season: "2026", age_category: "U-15", match_player_count: 11, home_team_name: "Makassar FC", away_team_name: "Gowa United" },
       team: { competition_team_id: "team-1", team_name: "Makassar FC", org_name: "Makassar FA" },
       head_coach: { coach_name: "Andi Pelatih", apssi_license: "c_afc_pssi", kta_number: "KTA-001" },
       starters: [{ jersey_number: 1, player_name: "Atlet A" }],
@@ -85,6 +85,7 @@ describe("competition-management helper unit tests", () => {
     const result = buildMatchDspPrintPayload(payload, "team-1");
     expect(result.matchId).toBe("match-1");
     expect(result.teamName).toBe("Makassar FC");
+    expect(result.competitionId).toBe("competition-1");
     expect(result.opponentName).toBe("Gowa United");
     expect(result.isHome).toBe(true);
     expect(result.formatName).toContain("11 vs 11");

@@ -79,6 +79,15 @@
 - [ ] Jalankan pgTAP pada database terisolasi sebelum deployment produksi.
 - [x] Domain Competition & Match mencapai 95% (Production-Ready).
 
+## Sprint 17.1 — Polesan Operasional Match Center & DSP
+
+- [x] RPC `remove_match_event` tersedia dengan otorisasi panitia penyelenggara dan audit penghapusan.
+- [x] Dropdown pemain interaktif menggantikan input UUID pada pencatatan kejadian laga.
+- [x] Daftar kejadian laga dilengkapi aksi hapus untuk koreksi catatan yang salah.
+- [x] QR DSP mengarah langsung ke `/kompetisi` dengan parameter `competitionId` dan `matchId`.
+- [x] Layout PDF DSP memakai tinggi baris dinamis dan dipadatkan agar komponen utama muat dalam satu halaman A4.
+- [x] Skrip pgTAP dan unit test payload Sprint 17.1 ditambahkan.
+
 ## Keputusan Sprint 2
 
 - Approval verifikasi identitas diarahkan ke scope `platform` sampai pemetaan petugas PSSI/APSSI per kabupaten/kota ditetapkan. RPC menentukan scope di server; pemohon tidak dapat memilih atau memperluas kewenangan.

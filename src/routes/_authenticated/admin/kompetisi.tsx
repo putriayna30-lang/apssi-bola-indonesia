@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CalendarPlus, Check, FileDown, Lock, ShieldAlert, Unlock, X } from "lucide-react";
+import { CalendarPlus, Check, FileDown, Lock, ShieldAlert, Trash2, Unlock, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -139,6 +139,26 @@ function TournamentOrganizerPortal() {
     },
   });
 
+  const eventTeamRoster = useQuery({
+    queryKey: ["organizer-event-team-roster", eventTeamId],
+    enabled: Boolean(eventTeamId),
+    queryFn: async () => {
+      const { data: rows, error } = await rpcClient.rpc("get_competition_team_roster", { _competition_team_id: eventTeamId });
+      if (error) throw error;
+      return rows ?? [] as any[];
+    },
+  });
+
+  const selectedMatchEvents = useQuery({
+    queryKey: ["organizer-match-events", selectedMatch?.match_id],
+    enabled: Boolean(selectedMatch?.match_id),
+    queryFn: async () => {
+      const { data: detail, error } = await rpcClient.rpc("get_match_detail", { _match_id: selectedMatch.match_id });
+      if (error) throw error;
+      return (detail as any)?.events ?? [] as any[];
+    },
+  });
+
   const invalidateCompetition = () => {
     void queryClient.invalidateQueries({ queryKey: ["organizer-team-registrations", activeCompetitionId] });
     void queryClient.invalidateQueries({ queryKey: ["organizer-team-roster"] });
@@ -243,8 +263,21 @@ function TournamentOrganizerPortal() {
       const { error } = await rpcClient.rpc("add_match_event", { _match_id: selectedMatch.match_id, _competition_team_id: eventTeamId, _roster_id: eventRosterId, _event_type: eventType, _minute: Number(eventMinute), _notes: eventNotes.trim() || null });
       if (error) throw error;
     },
-    onSuccess: () => { toast.success("Peristiwa laga tercatat."); setEventOpen(false); invalidateCompetition(); },
+    onSuccess: () => { toast.success("Peristiwa laga tercatat."); void queryClient.invalidateQueries({ queryKey: ["organizer-match-events", selectedMatch?.match_id] }); invalidateCompetition(); },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Peristiwa laga gagal dicatat."),
+  });
+
+  const removeEventMutation = useMutation({
+    mutationFn: async (eventId: string) => {
+      const { error } = await rpcClient.rpc("remove_match_event", { _event_id: eventId });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Peristiwa pertandingan berhasil dihapus.");
+      void queryClient.invalidateQueries({ queryKey: ["organizer-match-events", selectedMatch?.match_id] });
+      invalidateCompetition();
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Peristiwa gagal dihapus."),
   });
 
   const approvedTeams = useMemo(() => (teamRegistrations.data ?? []).filter((row: any) => row.status === "approved"), [teamRegistrations.data]);
@@ -258,6 +291,7 @@ function TournamentOrganizerPortal() {
       const isHome = payload.header.home_team_name === payload.team.team_name;
       const exportData: MatchDspExportData = {
         matchId: payload.header.match_id,
+        competitionId: payload.header.competition_id,
         matchNumber: payload.header.match_number,
         roundName: payload.header.round_name,
         matchDate: payload.header.match_date,
@@ -332,7 +366,7 @@ function TournamentOrganizerPortal() {
 
       <Dialog open={scoreOpen} onOpenChange={setScoreOpen}><DialogContent><DialogHeader><DialogTitle>Input Skor &amp; Selesai</DialogTitle></DialogHeader><div className="grid grid-cols-2 gap-3"><div><Label>Skor Tuan Rumah</Label><Input type="number" min={0} value={homeScore} onChange={(event) => setHomeScore(event.target.value)} /></div><div><Label>Skor Tamu</Label><Input type="number" min={0} value={awayScore} onChange={(event) => setAwayScore(event.target.value)} /></div></div><DialogFooter><Button variant="outline" onClick={() => setScoreOpen(false)}>Batal</Button><Button onClick={() => scoreMutation.mutate()}>Simpan Hasil</Button></DialogFooter></DialogContent></Dialog>
 
-      <Dialog open={eventOpen} onOpenChange={setEventOpen}><DialogContent><DialogHeader><DialogTitle>Catat Peristiwa Laga</DialogTitle></DialogHeader><div className="grid gap-3"><Label>Tim</Label><Select value={eventTeamId} onValueChange={setEventTeamId}><SelectTrigger><SelectValue placeholder="Pilih tim" /></SelectTrigger><SelectContent>{selectedMatch ? <><SelectItem value={selectedMatch.home_competition_team_id}>{selectedMatch.home_team_name}</SelectItem><SelectItem value={selectedMatch.away_competition_team_id}>{selectedMatch.away_team_name}</SelectItem></> : null}</SelectContent></Select><Label>Roster Pemain</Label><Input value={eventRosterId} onChange={(event) => setEventRosterId(event.target.value)} placeholder="UUID roster pemain" /><Label>Jenis Peristiwa</Label><Select value={eventType} onValueChange={setEventType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="goal">Gol</SelectItem><SelectItem value="yellow_card">Kartu Kuning</SelectItem><SelectItem value="red_card">Kartu Merah</SelectItem><SelectItem value="substitution_in">Pergantian Masuk</SelectItem><SelectItem value="substitution_out">Pergantian Keluar</SelectItem></SelectContent></Select><Label>Menit</Label><Input type="number" min={1} max={150} value={eventMinute} onChange={(event) => setEventMinute(event.target.value)} /><Label>Catatan</Label><Textarea value={eventNotes} onChange={(event) => setEventNotes(event.target.value)} /></div><DialogFooter><Button variant="outline" onClick={() => setEventOpen(false)}>Batal</Button><Button onClick={() => eventMutation.mutate()}>Catat Peristiwa</Button></DialogFooter></DialogContent></Dialog>
+      <Dialog open={eventOpen} onOpenChange={setEventOpen}><DialogContent className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>Catat Peristiwa Laga</DialogTitle></DialogHeader><div className="grid gap-3"><Label>Tim</Label><Select value={eventTeamId} onValueChange={(value) => { setEventTeamId(value); setEventRosterId(""); }}><SelectTrigger><SelectValue placeholder="Pilih tim" /></SelectTrigger><SelectContent>{selectedMatch ? <><SelectItem value={selectedMatch.home_competition_team_id}>{selectedMatch.home_team_name}</SelectItem><SelectItem value={selectedMatch.away_competition_team_id}>{selectedMatch.away_team_name}</SelectItem></> : null}</SelectContent></Select><Label>Pemain Terlibat</Label><Select value={eventRosterId} onValueChange={setEventRosterId}><SelectTrigger><SelectValue placeholder="Pilih pemain (Nomor & Nama)" /></SelectTrigger><SelectContent>{eventTeamRoster.data?.map((player: any) => <SelectItem key={player.roster_id} value={player.roster_id}>#{player.jersey_number} {player.full_name} ({player.position})</SelectItem>)}</SelectContent></Select><Label>Jenis Peristiwa</Label><Select value={eventType} onValueChange={setEventType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="goal">Gol</SelectItem><SelectItem value="yellow_card">Kartu Kuning</SelectItem><SelectItem value="red_card">Kartu Merah</SelectItem><SelectItem value="substitution_in">Pergantian Masuk</SelectItem><SelectItem value="substitution_out">Pergantian Keluar</SelectItem></SelectContent></Select><Label>Menit</Label><Input type="number" min={1} max={150} value={eventMinute} onChange={(event) => setEventMinute(event.target.value)} /><Label>Catatan</Label><Textarea value={eventNotes} onChange={(event) => setEventNotes(event.target.value)} /><section className="space-y-2 border-t pt-3"><p className="text-sm font-semibold">Keputusan Kejadian Tercatat</p>{selectedMatchEvents.isPending ? <p className="text-xs text-muted-foreground">Memuat kejadian...</p> : selectedMatchEvents.data?.length ? selectedMatchEvents.data.map((matchEvent: any) => <div key={matchEvent.id} className="flex items-center justify-between rounded-lg border p-2 text-xs"><div><strong>{matchEvent.minute}'</strong> · #{matchEvent.jersey_number} {matchEvent.player_name} · {matchEvent.event_type}{matchEvent.notes ? ` (${matchEvent.notes})` : ""}</div><Button type="button" size="icon-sm" variant="ghost" aria-label="Hapus kejadian" disabled={removeEventMutation.isPending} onClick={() => removeEventMutation.mutate(matchEvent.id)}><Trash2 className="size-4 text-destructive" /></Button></div>) : <p className="text-xs text-muted-foreground">Belum ada kejadian tercatat.</p>}</section></div><DialogFooter><Button variant="outline" onClick={() => setEventOpen(false)}>Batal</Button><Button onClick={() => eventMutation.mutate()} disabled={!eventTeamId || !eventRosterId}>Catat Peristiwa</Button></DialogFooter></DialogContent></Dialog>
     </div>
   );
 }

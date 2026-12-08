@@ -17,15 +17,22 @@ import { toast } from "sonner";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
+type MatchCenterSearch = { competitionId?: string; matchId?: string };
+
 export const Route = createFileRoute("/kompetisi")({
+  validateSearch: (search: Record<string, unknown>): MatchCenterSearch => ({
+    competitionId: typeof search.competitionId === "string" ? search.competitionId : undefined,
+    matchId: typeof search.matchId === "string" ? search.matchId : undefined,
+  }),
   component: MatchCenter,
   head: () => ({ meta: [{ title: "Pusat Pertandingan & Klasemen - APSSI-BolaID" }] }),
 });
 
 function MatchCenter() {
-  const [selectedCompetitionId, setSelectedCompetitionId] = useState("");
-  const [selectedMatchId, setSelectedMatchId] = useState("");
-  const [detailOpen, setDetailOpen] = useState(false);
+  const search = Route.useSearch();
+  const [selectedCompetitionId, setSelectedCompetitionId] = useState(search.competitionId ?? "");
+  const [selectedMatchId, setSelectedMatchId] = useState(search.matchId ?? "");
+  const [detailOpen, setDetailOpen] = useState(Boolean(search.matchId));
 
   const competitions = useQuery({
     queryKey: ["public-competitions"],

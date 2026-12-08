@@ -175,6 +175,7 @@ export function calculateMatchPoints(homeScore: number, awayScore: number): { ho
 
 export interface MatchDspPrintPayload {
   matchId: string;
+  competitionId?: string;
   matchNumber: number;
   roundName: string;
   matchDate: string;
@@ -201,6 +202,7 @@ export function buildMatchDspPrintPayload(payload: any, competitionTeamId: strin
   const isHome = header.home_team_name === team.team_name;
   return {
     matchId: header.match_id,
+    competitionId: header.competition_id,
     matchNumber: header.match_number,
     roundName: header.round_name,
     matchDate: header.match_date,
