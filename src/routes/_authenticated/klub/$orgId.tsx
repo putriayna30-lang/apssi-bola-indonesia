@@ -20,7 +20,8 @@ import { canApproveRegistration, canReleaseRegistration, validateJerseyNumber, v
 import { canApproveTransfer, canCancelTransfer, formatMovementBadge, validateTransferDates } from "@/lib/player-transfer";
 import { exportTransferRecommendationPdf } from "@/lib/transfer-pdf-export";
 import { canAssignHeadCoach, formatCoachLicenseLabel } from "@/lib/coach-management";
-import { formatCompetitionTeamStatus, formatRosterScreeningStatus, isCoachLicenseEligible, validateMatchLineupDynamic, validateRosterJerseyNumber, validateSquadSize, type LineupSubmissionItem } from "@/lib/competition-management";
+import { buildMatchDspPrintPayload, formatCompetitionTeamStatus, formatRosterScreeningStatus, isCoachLicenseEligible, validateMatchLineupDynamic, validateRosterJerseyNumber, validateSquadSize, type LineupSubmissionItem } from "@/lib/competition-management";
+import { exportMatchDspOfficialPdf } from "@/lib/dsp-pdf-export";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 const searchSchema = z.object({
@@ -1152,7 +1153,7 @@ function ClubOrganizationPortal() {
               </div>
             )}
           </div>
-          <DialogFooter><Button type="button" variant="outline" onClick={() => setMatchDspDialogOpen(false)}>Batal</Button><Button type="button" disabled={!dspValidation.isValid || !selectedMatchId || submitMatchDsp.isPending} onClick={() => submitMatchDsp.mutate()}>{submitMatchDsp.isPending ? "Mengirim..." : "Kirimkan DSP Resmi"}</Button></DialogFooter>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setMatchDspDialogOpen(false)}>Batal</Button><Button type="button" variant="outline" size="sm" disabled={!selectedMatchId} onClick={async () => { const { data, error } = await rpcClient.rpc("get_match_dsp_print_data", { _match_id:selectedMatchId, _competition_team_id:selectedCompetitionTeamRegistrationId }); if (error || !data) return toast.error("Data DSP belum lengkap untuk dicetak."); await exportMatchDspOfficialPdf(buildMatchDspPrintPayload(data, selectedCompetitionTeamRegistrationId) as any); }}><FileDown className="mr-1.5 size-4" />Cetak Form DSP Resmi (PDF)</Button><Button type="button" disabled={!dspValidation.isValid || !selectedMatchId || submitMatchDsp.isPending} onClick={() => submitMatchDsp.mutate()}>{submitMatchDsp.isPending ? "Mengirim..." : "Kirimkan DSP Resmi"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 

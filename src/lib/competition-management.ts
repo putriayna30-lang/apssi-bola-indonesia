@@ -173,6 +173,54 @@ export function calculateMatchPoints(homeScore: number, awayScore: number): { ho
   if (homeScore > awayScore) return { homePoints: 3, awayPoints: 0 }; if (homeScore < awayScore) return { homePoints: 0, awayPoints: 3 }; return { homePoints: 1, awayPoints: 1 };
 }
 
+export interface MatchDspPrintPayload {
+  matchId: string;
+  matchNumber: number;
+  roundName: string;
+  matchDate: string;
+  venue?: string | null;
+  competitionName: string;
+  season: string;
+  ageCategory: string;
+  formatName: string;
+  teamName: string;
+  orgName: string;
+  opponentName: string;
+  isHome: boolean;
+  headCoachName?: string | null;
+  headCoachLicense?: string | null;
+  headCoachKta?: string | null;
+  starters: Array<Record<string, unknown>>;
+  substitutes: Array<Record<string, unknown>>;
+}
+
+export function buildMatchDspPrintPayload(payload: any, competitionTeamId: string): MatchDspPrintPayload {
+  const header = payload?.header ?? {};
+  const team = payload?.team ?? {};
+  const headCoach = payload?.head_coach ?? {};
+  const isHome = header.home_team_name === team.team_name;
+  return {
+    matchId: header.match_id,
+    matchNumber: header.match_number,
+    roundName: header.round_name,
+    matchDate: header.match_date,
+    venue: header.venue,
+    competitionName: header.competition_name,
+    season: header.season,
+    ageCategory: header.age_category,
+    formatName: formatMatchFormat(header.match_player_count),
+    teamName: team.team_name,
+    orgName: team.org_name,
+    opponentName: isHome ? header.away_team_name : header.home_team_name,
+    isHome,
+    headCoachName: headCoach.coach_name,
+    headCoachLicense: headCoach.apssi_license,
+    headCoachKta: headCoach.kta_number,
+    starters: payload?.starters ?? [],
+    substitutes: payload?.substitutes ?? [],
+  };
+}
+
 export function validateRejectionReason(reason?: string | null): string | null {
   const trimmed = reason?.trim();
   if (!trimmed) return "Alasan penolakan pendaftaran tim wajib diisi.";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateMatchPoints, formatCompetitionFormat, formatCompetitionStatus, formatCompetitionTeamStatus, formatMatchEvent, formatMatchFormat, formatMatchStatus, formatRosterScreeningStatus, groupStandingsByGroup, isCoachLicenseEligible, validateCompetitionDates, validateMatchLineupDynamic, validatePlayerAgeEligibility, validateRejectionReason, validateRosterJerseyNumber, validateSquadSize, type LineupSubmissionItem } from "./competition-management";
+import { buildMatchDspPrintPayload, calculateMatchPoints, formatCompetitionFormat, formatCompetitionStatus, formatCompetitionTeamStatus, formatMatchEvent, formatMatchFormat, formatMatchStatus, formatRosterScreeningStatus, groupStandingsByGroup, isCoachLicenseEligible, validateCompetitionDates, validateMatchLineupDynamic, validatePlayerAgeEligibility, validateRejectionReason, validateRosterJerseyNumber, validateSquadSize, type LineupSubmissionItem } from "./competition-management";
 
 describe("competition-management helper unit tests", () => {
   it("formats labels correctly", () => {
@@ -72,6 +72,23 @@ describe("competition-management helper unit tests", () => {
     expect(validateMatchLineupDynamic(noGk,11,7).message).toContain("tepat 1 penjaga gawang");
     const subCaptain = [createMockPlayer("p1",1,"GK",true),createMockPlayer("p2",2,"DF",true),createMockPlayer("p3",3,"MF",true),createMockPlayer("p4",4,"FW",true),createMockPlayer("p5",5,"FW",true),createMockPlayer("p6",6,"MF",false,true)];
     expect(validateMatchLineupDynamic(subCaptain,5,3).message).toContain("Kapten tidak boleh berasal");
+  });
+
+  it("maps DSP RPC payload into official print data", () => {
+    const payload = {
+      header: { match_id: "match-1", match_number: 3, round_name: "Penyisihan", match_date: "2026-09-10T13:00:00Z", venue: "Stadion", competition_name: "Liga Pelajar", season: "2026", age_category: "U-15", match_player_count: 11, home_team_name: "Makassar FC", away_team_name: "Gowa United" },
+      team: { competition_team_id: "team-1", team_name: "Makassar FC", org_name: "Makassar FA" },
+      head_coach: { coach_name: "Andi Pelatih", apssi_license: "c_afc_pssi", kta_number: "KTA-001" },
+      starters: [{ jersey_number: 1, player_name: "Atlet A" }],
+      substitutes: [],
+    };
+    const result = buildMatchDspPrintPayload(payload, "team-1");
+    expect(result.matchId).toBe("match-1");
+    expect(result.teamName).toBe("Makassar FC");
+    expect(result.opponentName).toBe("Gowa United");
+    expect(result.isHome).toBe(true);
+    expect(result.formatName).toContain("11 vs 11");
+    expect(result.starters).toHaveLength(1);
   });
 
   it("calculates match points and formats match labels", () => {

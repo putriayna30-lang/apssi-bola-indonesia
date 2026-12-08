@@ -598,6 +598,11 @@ function Profile() {
             <span aria-hidden className="text-amber-500">→</span>
           </Link>
         ) : null}
+        {(data.roles.some((role: string) => ["platform_super_admin", "pssi_provincial_admin", "apssi_provincial_admin", "apssi_regional_admin"].includes(role)) || managedOrganizations.data?.length) ? (
+          <Link to="/admin/kompetisi" className="mt-3 flex min-h-12 items-center justify-between rounded-xl border border-primary/25 bg-primary/5 px-4 text-sm font-semibold text-foreground">
+            Portal Panitia Turnamen <span aria-hidden className="text-primary">→</span>
+          </Link>
+        ) : null}
         {managedOrganizations.data?.length ? (
           <Link to="/klub" className="mt-3 flex min-h-12 items-center justify-between rounded-xl border border-primary/25 bg-primary/5 px-4 text-sm font-semibold text-foreground">
             Portal Klub <span aria-hidden className="text-primary">→</span>

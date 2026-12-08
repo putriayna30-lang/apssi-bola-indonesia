@@ -19,7 +19,7 @@
 | Club                            | 95%    | teams, age_categories, antrean registrasi, portal klub, isolasi organisasi, roster publik, dan portal transfer tersedia |
 | Coach (APSSI)                   | 95%    | coaches, coach_licenses, experiences, education_records, verifikasi lisensi, penunjukan pelatih kepala, dan direktori publik tersedia |
 | Referee (PSSI)                  | 0%     | referees, referee_licenses, referee_assignments                                                             |
-| Competition & Match             | 85%    | Solid & Production-Ready — Sprint 16/16.1 Fixture, Match Center, DSP Dinamis & Klasemen                        |
+| Competition & Match             | 95%    | Production-Ready — Sprint 17 Portal Panitia, Penguncian Roster, Penjadwalan, dan Ekspor DSP PDF Resmi         |
 | Development / Education         | 0%     | training_sessions, attendance, assessments, scouting, courses, certificates                                 |
 | Venue / Finance / Communication | 0%     | venues, invoices, payments, announcements, notifications                                                    |
 | Intelligence                    | 0%     | statistic_snapshots, analytics_reports                                                                      |
@@ -69,6 +69,15 @@
 - [x] Klasemen multi-grup dikelompokkan dengan heading grup dan statistik kolom lengkap.
 - [x] Linimasa kejadian pertandingan dilokalkan ke Bahasa Indonesia.
 - [x] Domain Competition & Match tetap pada kesiapan 85% (Solid & Production-Ready).
+
+## Sprint 17 — Portal Panitia Turnamen & DSP PDF Resmi
+
+- [x] Migrasi penjadwalan laga, penguncian final roster, dan RPC payload cetak DSP terpasang.
+- [x] Portal `/admin/kompetisi` menyediakan turnamen, pendaftaran tim, screening atlet, jadwal/hasil/peristiwa, serta cetak DSP.
+- [x] Unduh DSP PDF ber-kop PSSI/APSSI Sulsel dan QR verifikasi tersedia di portal klub serta Match Center publik.
+- [x] Unit test Vitest untuk payload DSP dan skrip pgTAP Sprint 17 ditambahkan.
+- [ ] Jalankan pgTAP pada database terisolasi sebelum deployment produksi.
+- [x] Domain Competition & Match mencapai 95% (Production-Ready).
 
 ## Keputusan Sprint 2
 
