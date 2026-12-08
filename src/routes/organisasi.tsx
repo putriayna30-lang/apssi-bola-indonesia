@@ -6,6 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/AppShell";
 import { orgKindLabel } from "@/lib/labels";
+import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const rpcClient = supabase as unknown as SupabaseClient;
@@ -63,7 +64,13 @@ function Orgs() {
     queryFn: async () => {
       const { data: rows, error } = await rpcClient.rpc("get_public_team_roster", { _team_id: selectedTeam!.id });
       if (error) throw error;
-      return (rows ?? []) as Array<{ jersey_number: number | null; position: string | null; display_name: string }>;
+      return (rows ?? []) as Array<{
+        jersey_number: number | null;
+        position: string | null;
+        display_name: string;
+        is_loan?: boolean;
+        loan_end_date?: string | null;
+      }>;
     },
   });
   return (
@@ -132,7 +139,16 @@ function Orgs() {
                 ) : roster.data?.map((row, index) => (
                   <tr key={`${row.jersey_number}-${index}`} className="border-b last:border-0">
                     <td className="py-2 pr-3 font-mono">{row.jersey_number ?? "-"}</td>
-                    <td className="py-2 pr-3 font-medium">{row.display_name}</td>
+                    <td className="py-2 pr-3 font-medium">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span>{row.display_name}</span>
+                        {row.is_loan ? (
+                          <Badge variant="secondary" className="border-orange-300 bg-orange-100 text-[10px] text-orange-900 hover:bg-orange-100">
+                            Pinjaman
+                          </Badge>
+                        ) : null}
+                      </div>
+                    </td>
                     <td className="py-2">{row.position ?? "-"}</td>
                   </tr>
                 ))}

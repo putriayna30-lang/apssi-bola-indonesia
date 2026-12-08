@@ -28,6 +28,10 @@ export function canApproveTransfer(status: string): boolean {
   return status === "pending_origin";
 }
 
+export function canCancelTransfer(status: string): boolean {
+  return status === "pending_origin";
+}
+
 export function formatMovementBadge(type: string): MovementBadge {
   if (type === "permanent") return { label: "Transfer Permanen", variant: "default" };
   if (type === "loan") return { label: "Pinjaman", variant: "secondary" };

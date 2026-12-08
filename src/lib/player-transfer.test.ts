@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canApproveTransfer, formatMovementBadge, validateTransferDates } from "./player-transfer";
+import { canApproveTransfer, canCancelTransfer, formatMovementBadge, validateTransferDates } from "./player-transfer";
 
 describe("player transfer rules", () => {
   it("requires both loan dates", () => {
@@ -23,6 +23,13 @@ describe("player transfer rules", () => {
     expect(canApproveTransfer("pending_origin")).toBe(true);
     expect(canApproveTransfer("approved")).toBe(false);
     expect(canApproveTransfer("rejected")).toBe(false);
+  });
+
+  it("only allows pending-origin requests to be cancelled", () => {
+    expect(canCancelTransfer("pending_origin")).toBe(true);
+    expect(canCancelTransfer("approved")).toBe(false);
+    expect(canCancelTransfer("rejected")).toBe(false);
+    expect(canCancelTransfer("cancelled")).toBe(false);
   });
 
   it("formats movement types with a fallback badge", () => {

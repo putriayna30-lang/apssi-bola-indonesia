@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { canApproveRegistration, canReleaseRegistration, validateJerseyNumber, validateRejectionReason, validateTeamName } from "@/lib/player-management";
-import { canApproveTransfer, formatMovementBadge, validateTransferDates } from "@/lib/player-transfer";
+import { canApproveTransfer, canCancelTransfer, formatMovementBadge, validateTransferDates } from "@/lib/player-transfer";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 const searchSchema = z.object({
@@ -183,6 +183,8 @@ function ClubOrganizationPortal() {
   const [selectedTransfer, setSelectedTransfer] = useState<TransferQueueRow | null>(null);
   const [transferAction, setTransferAction] = useState<"approved" | "rejected">("approved");
   const [originNotes, setOriginNotes] = useState("");
+  const [selectedCancelTransfer, setSelectedCancelTransfer] = useState<TransferQueueRow | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
 
   function updateSearch(next: { status?: "pending" | "approved" | "rejected" | "released"; team?: string; category?: string }) {
     void navigate({
@@ -296,6 +298,26 @@ function ClubOrganizationPortal() {
       ]);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Keputusan transfer tidak dapat disimpan."),
+  });
+
+  const cancelTransfer = useMutation({
+    mutationFn: async () => {
+      if (!selectedCancelTransfer || !canCancelTransfer(selectedCancelTransfer.status)) {
+        throw new Error("Permohonan ini tidak dapat dibatalkan.");
+      }
+      const { error } = await rpcClient.rpc("cancel_player_transfer", {
+        _transfer_id: selectedCancelTransfer.transfer_id,
+        _reason: cancelReason.trim() || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      toast.success("Permohonan transfer berhasil dibatalkan.");
+      setSelectedCancelTransfer(null);
+      setCancelReason("");
+      await queryClient.invalidateQueries({ queryKey: ["club-transfers", orgId] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Gagal membatalkan permohonan."),
   });
 
   const review = useMutation({
@@ -581,6 +603,22 @@ function ClubOrganizationPortal() {
                           </Button>
                         </div>
                       ) : null}
+                      {transferScope === "outgoing" && canCancelTransfer(row.status) ? (
+                        <div className="flex flex-wrap gap-2 border-t pt-3">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="border-destructive/30 text-destructive hover:bg-destructive/10"
+                            onClick={() => {
+                              setSelectedCancelTransfer(row);
+                              setCancelReason("");
+                            }}
+                          >
+                            Batalkan Permohonan
+                          </Button>
+                        </div>
+                      ) : null}
                     </li>
                   );
                 })}
@@ -799,6 +837,25 @@ function ClubOrganizationPortal() {
             <Button type="button" variant="outline" onClick={() => setTransferDialogOpen(false)}>Batal</Button>
             <Button type="button" disabled={requestTransfer.isPending || !transferPlayer || (transferPlayer.is_minor && !guardianConsentId)} onClick={() => requestTransfer.mutate()}>
               {requestTransfer.isPending ? "Mengirim…" : "Kirim Permohonan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(selectedCancelTransfer)} onOpenChange={(open) => { if (!open) setSelectedCancelTransfer(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Batalkan Permohonan Transfer</DialogTitle>
+            <DialogDescription>{selectedCancelTransfer?.player_full_name} · {selectedCancelTransfer?.from_team_name} → {selectedCancelTransfer?.to_team_name}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="transfer-cancel-reason">Alasan pembatalan (opsional)</Label>
+            <Textarea id="transfer-cancel-reason" value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} maxLength={500} />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setSelectedCancelTransfer(null)}>Kembali</Button>
+            <Button type="button" variant="destructive" disabled={cancelTransfer.isPending} onClick={() => cancelTransfer.mutate()}>
+              {cancelTransfer.isPending ? "Membatalkan…" : "Konfirmasi Pembatalan"}
             </Button>
           </DialogFooter>
         </DialogContent>

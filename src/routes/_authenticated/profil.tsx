@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -190,7 +191,7 @@ function Profile() {
     queryFn: async () => {
       const { data: registrations, error } = await rpcClient
         .from("player_registrations")
-        .select("id,status,jersey_number,position,registered_at,teams(name,organizations(name))")
+        .select("id,status,jersey_number,position,registration_type,loan_end_date,registered_at,teams(name,organizations(name))")
         .eq("player_id", playerProfile.data!.id)
         .order("registered_at", { ascending: false });
       if (error) throw error;
@@ -506,7 +507,18 @@ function Profile() {
                 <p className="text-xs font-semibold text-muted-foreground">Riwayat keanggotaan</p>
                 {registrationHistory.data.map((registration) => (
                   <div key={registration.id} className="flex items-center justify-between gap-2 rounded-lg border p-3 text-sm">
-                    <span>{registration.teams?.[0]?.name} · {registration.position ?? "-"} · {registration.jersey_number ?? "-"}</span>
+                    <div>
+                      <p className="font-medium">
+                        {registration.teams?.[0]?.name} · {registration.position ?? "-"} · #{registration.jersey_number ?? "-"}
+                      </p>
+                      {registration.registration_type === "loan" ? (
+                        <Badge variant="secondary" className="mt-1 border-orange-300 bg-orange-100 text-[10px] text-orange-900 hover:bg-orange-100">
+                          Pinjaman s/d {registration.loan_end_date ? new Date(`${registration.loan_end_date}T00:00:00`).toLocaleDateString("id-ID") : "-"}
+                        </Badge>
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground">Permanen</span>
+                      )}
+                    </div>
                     <span className="text-xs font-semibold">{registration.status}</span>
                   </div>
                 ))}
