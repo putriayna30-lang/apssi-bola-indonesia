@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { LockKeyhole, LogOut, ShieldCheck, ArrowRightLeft, Download } from "lucide-react";
+import { LockKeyhole, LogOut, ShieldCheck, ArrowRightLeft, Download, Award, Briefcase, GraduationCap, PlusCircle } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/AppShell";
@@ -24,6 +24,14 @@ import { normalizeIndonesianPhone, validateIndonesianPhone, validateOtpCode } fr
 import { calculateAge } from "@/lib/player-management";
 import { formatRegistrationStatus } from "@/lib/player-transfer";
 import { exportTransferRecommendationPdf } from "@/lib/transfer-pdf-export";
+import {
+  COACH_SPECIALIZATIONS,
+  type CoachLicenseLevel,
+  formatCoachLicenseLabel,
+  validateCertificateNumber,
+  validateCoachingExperience,
+  validateLicenseDates,
+} from "@/lib/coach-management";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
@@ -148,12 +156,118 @@ function Profile() {
     },
   });
 
+  const coachProfile = useQuery({
+    queryKey: ["my-coach-profile", data.userId],
+    queryFn: async () => {
+      const { data: coach, error } = await rpcClient
+        .from("coaches")
+        .select("id,apssi_kta_number,highest_license,specialization,coaching_philosophy,years_of_experience,status,rejection_reason")
+        .eq("user_id", data.userId)
+        .maybeSingle();
+      if (error) throw error;
+      return coach;
+    },
+  });
+
+  const coachLicenses = useQuery({
+    queryKey: ["my-coach-licenses", coachProfile.data?.id],
+    enabled: Boolean(coachProfile.data?.id),
+    queryFn: async () => {
+      const { data: licenses, error } = await rpcClient
+        .from("coach_licenses")
+        .select("id,license_level,issuing_body,certificate_number,issued_date,expiry_date,verification_status,rejection_reason")
+        .eq("coach_id", coachProfile.data!.id)
+        .order("issued_date", { ascending: false });
+      if (error) throw error;
+      return licenses ?? [];
+    },
+  });
+
+  const coachProfileMutation = useMutation({
+    mutationFn: async () => {
+      const experience = Number(coachExperience);
+      const experienceError = validateCoachingExperience(experience);
+      if (experienceError) throw new Error(experienceError);
+      const { error } = await rpcClient.rpc("register_coach_profile", {
+        _specialization: coachSpecialization,
+        _coaching_philosophy: coachPhilosophy.trim() || null,
+        _years_of_experience: experience,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Profil pelatih berhasil didaftarkan.");
+      void qc.invalidateQueries({ queryKey: ["my-coach-profile", data.userId] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Pendaftaran profil pelatih gagal."),
+  });
+
+  const submitLicenseMutation = useMutation({
+    mutationFn: async () => {
+      if (!coachProfile.data?.id) throw new Error("Daftarkan profil pelatih terlebih dahulu.");
+      const certificateError = validateCertificateNumber(certificateNumber);
+      if (certificateError) throw new Error(certificateError);
+      const dateError = validateLicenseDates(issuedDate, expiryDate || null);
+      if (dateError) throw new Error(dateError);
+      if (!certificateFile) throw new Error("Berkas sertifikat lisensi wajib diunggah.");
+      if (certificateFile.size > 5 * 1024 * 1024) throw new Error("Berkas sertifikat maksimal 5 MB.");
+      if (!["image/jpeg", "image/png", "application/pdf"].includes(certificateFile.type)) {
+        throw new Error("Format sertifikat harus JPG, PNG, atau PDF.");
+      }
+
+      const extension = certificateFile.name.split(".").pop()?.toLowerCase() ?? "pdf";
+      const fileBuffer = await certificateFile.arrayBuffer();
+      const digest = await crypto.subtle.digest("SHA-256", fileBuffer);
+      const certificateHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const path = `${data.userId}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage.from("coach-certificates").upload(path, certificateFile, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: certificateFile.type,
+      });
+      if (uploadError) throw new Error("Gagal mengunggah berkas sertifikat lisensi.");
+
+      const { error } = await rpcClient.rpc("submit_coach_license", {
+        _coach_id: coachProfile.data.id,
+        _license_level: licenseLevel,
+        _issuing_body: licenseIssuer.trim() || "PSSI / AFC",
+        _certificate_number: certificateNumber.trim(),
+        _certificate_hash: certificateHash,
+        _certificate_file_path: path,
+        _issued_date: issuedDate,
+        _expiry_date: expiryDate || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Pengajuan lisensi kepelatihan dikirim.");
+      setLicenseDialogOpen(false);
+      setCertificateNumber("");
+      setIssuedDate("");
+      setExpiryDate("");
+      setCertificateFile(null);
+      void qc.invalidateQueries({ queryKey: ["my-coach-licenses", coachProfile.data?.id] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Pengajuan lisensi gagal dikirim."),
+  });
+
   const [teamId, setTeamId] = useState("");
   const [jerseyNumber, setJerseyNumber] = useState("");
   const [registrationPosition, setRegistrationPosition] = useState("MF");
   const [guardianConsentId, setGuardianConsentId] = useState("");
   const playerAge = data.identityVerification?.birth_date ? calculateAge(data.identityVerification.birth_date) : null;
   const isMinorPlayer = playerAge !== null && playerAge < 18;
+
+  const [coachSpecialization, setCoachSpecialization] = useState("Head Coach");
+  const [coachExperience, setCoachExperience] = useState("0");
+  const [coachPhilosophy, setCoachPhilosophy] = useState("");
+  const [licenseDialogOpen, setLicenseDialogOpen] = useState(false);
+  const [licenseLevel, setLicenseLevel] = useState<CoachLicenseLevel>("d_national");
+  const [licenseIssuer, setLicenseIssuer] = useState("PSSI / AFC");
+  const [certificateNumber, setCertificateNumber] = useState("");
+  const [issuedDate, setIssuedDate] = useState("");
+  const [expiryDate, setExpiryDate] = useState("");
+  const [certificateFile, setCertificateFile] = useState<File | null>(null);
 
   const handleDownloadTransferPdf = async (transfer: any) => {
     try {
@@ -517,6 +631,94 @@ function Profile() {
           </section>
         ) : null}
 
+        <section className="mt-5 space-y-3" aria-label="Profil kepelatihan">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-bold"><GraduationCap className="size-4 text-primary" aria-hidden /> Profil Kepelatihan</h2>
+            {coachProfile.data ? (
+              <Badge variant="outline" className="text-[10px]">
+                {coachProfile.data.status === "verified" ? "Terverifikasi" : coachProfile.data.status === "rejected" ? "Ditolak" : "Menunggu Verifikasi"}
+              </Badge>
+            ) : null}
+          </div>
+
+          {coachProfile.isPending ? (
+            <p className="text-sm text-muted-foreground">Memuat profil pelatih...</p>
+          ) : coachProfile.data ? (
+            <div className="space-y-3 rounded-lg border bg-card p-3">
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <p><span className="text-muted-foreground">Lisensi Tertinggi:</span> <strong>{formatCoachLicenseLabel(coachProfile.data.highest_license)}</strong></p>
+                <p><span className="text-muted-foreground">Spesialisasi:</span> <strong>{coachProfile.data.specialization}</strong></p>
+                <p><span className="text-muted-foreground">Pengalaman:</span> <strong>{coachProfile.data.years_of_experience} tahun</strong></p>
+                <p><span className="text-muted-foreground">No. KTA APSSI:</span> <strong>{coachProfile.data.apssi_kta_number ?? "Belum diterbitkan"}</strong></p>
+              </div>
+              {coachProfile.data.coaching_philosophy ? (
+                <p className="rounded-md bg-muted/50 p-2 text-xs text-muted-foreground"><Briefcase className="mr-1 inline size-3.5" aria-hidden />{coachProfile.data.coaching_philosophy}</p>
+              ) : null}
+              {coachProfile.data.rejection_reason ? (
+                <p className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">Alasan penolakan: {coachProfile.data.rejection_reason}</p>
+              ) : null}
+
+              <Button type="button" variant="outline" size="sm" className="h-9 w-full gap-1.5" onClick={() => setLicenseDialogOpen(true)}>
+                <PlusCircle className="size-4" aria-hidden /> Ajukan Lisensi Baru
+              </Button>
+
+              {coachLicenses.isPending ? (
+                <p className="text-xs text-muted-foreground">Memuat riwayat lisensi...</p>
+              ) : coachLicenses.data?.length ? (
+                <div className="space-y-2">
+                  {coachLicenses.data.map((license) => (
+                    <div key={license.id} className="flex items-start justify-between gap-2 rounded-lg border p-3">
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-1.5 text-sm font-semibold"><Award className="size-4 text-primary" aria-hidden />{formatCoachLicenseLabel(license.license_level)}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{license.issuing_body} · {license.certificate_number}</p>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          Terbit {new Date(`${license.issued_date}T00:00:00`).toLocaleDateString("id-ID")}
+                          {license.expiry_date ? ` · s/d ${new Date(`${license.expiry_date}T00:00:00`).toLocaleDateString("id-ID")}` : " · Tidak terbatas"}
+                        </p>
+                        {license.rejection_reason ? <p className="mt-1 text-xs text-destructive">{license.rejection_reason}</p> : null}
+                      </div>
+                      <Badge
+                        variant={license.verification_status === "verified" ? "default" : license.verification_status === "rejected" ? "destructive" : "secondary"}
+                        className="shrink-0 text-[10px]"
+                      >
+                        {license.verification_status === "verified" ? "Terverifikasi" : license.verification_status === "rejected" ? "Ditolak" : license.verification_status === "expired" ? "Kadaluarsa" : "Menunggu Verifikasi APSSI"}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">Belum ada lisensi kepelatihan yang diajukan.</p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3 rounded-lg border bg-card p-3">
+              <p className="text-xs text-muted-foreground">Daftarkan profil pelatih untuk mengajukan lisensi dan mendapatkan KTA kepelatihan APSSI.</p>
+              <div className="space-y-1.5">
+                <Label>Spesialisasi</Label>
+                <Select value={coachSpecialization} onValueChange={setCoachSpecialization}>
+                  <SelectTrigger className="h-12 w-full bg-background"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {COACH_SPECIALIZATIONS.map((specialization) => <SelectItem key={specialization} value={specialization}>{specialization}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="coach-experience">Pengalaman (tahun)</Label>
+                  <Input id="coach-experience" inputMode="numeric" value={coachExperience} onChange={(event) => setCoachExperience(event.target.value.replace(/[^0-9]/g,""))} className="h-12 bg-background" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="coach-philosophy">Filosofi Singkat</Label>
+                  <Input id="coach-philosophy" value={coachPhilosophy} onChange={(event) => setCoachPhilosophy(event.target.value)} maxLength={500} className="h-12 bg-background" />
+                </div>
+              </div>
+              <Button type="button" className="h-12 w-full" disabled={coachProfileMutation.isPending} onClick={() => coachProfileMutation.mutate()}>
+                {coachProfileMutation.isPending ? "Mendaftarkan…" : "Daftarkan Profil Pelatih"}
+              </Button>
+            </div>
+          )}
+        </section>
+
         {data.footballId?.status === "active" ? (
           <section className="mt-5 space-y-3" aria-label="Pendaftaran ke tim">
             <h2 className="text-sm font-bold">Daftar ke SSB / Klub / Akademi</h2>
@@ -754,6 +956,66 @@ function Profile() {
               })}
             </ol>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={licenseDialogOpen} onOpenChange={setLicenseDialogOpen}>
+        <DialogContent className="max-h-[92dvh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Ajukan Lisensi Kepelatihan</DialogTitle>
+            <DialogDescription>Unggah sertifikat lisensi APSSI/PSSI/AFC untuk ditinjau oleh admin wilayah.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Tingkatan Lisensi</Label>
+              <Select value={licenseLevel} onValueChange={(value) => setLicenseLevel(value as CoachLicenseLevel)}>
+                <SelectTrigger className="h-12 w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Object.entries({
+                    d_national: "Lisensi D Nasional (Grassroots)",
+                    c_afc_pssi: "Lisensi C AFC / PSSI",
+                    b_afc_pssi: "Lisensi B AFC / PSSI",
+                    a_afc_pssi: "Lisensi A AFC / PSSI",
+                    pro_afc: "AFC Pro Diploma",
+                    gk_level_1: "Pelatih Kiper Level 1",
+                    gk_level_2: "Pelatih Kiper Level 2",
+                    fitness_level_1: "Pelatih Fisik Level 1",
+                  }).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="license-issuer">Lembaga Penerbit</Label>
+                <Input id="license-issuer" value={licenseIssuer} onChange={(event) => setLicenseIssuer(event.target.value)} className="h-12" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="certificate-number">Nomor Sertifikat</Label>
+                <Input id="certificate-number" value={certificateNumber} onChange={(event) => setCertificateNumber(event.target.value)} className="h-12" />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="issued-date">Tanggal Terbit</Label>
+                <Input id="issued-date" type="date" value={issuedDate} onChange={(event) => setIssuedDate(event.target.value)} className="h-12" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="expiry-date">Tanggal Berakhir</Label>
+                <Input id="expiry-date" type="date" value={expiryDate} onChange={(event) => setExpiryDate(event.target.value)} className="h-12" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="certificate-file">Berkas Ijazah/Sertifikat</Label>
+              <Input id="certificate-file" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setCertificateFile(event.target.files?.[0] ?? null)} className="h-12" />
+              <p className="text-xs text-muted-foreground">JPG, PNG, atau PDF, maksimum 5 MB.</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setLicenseDialogOpen(false)}>Batal</Button>
+            <Button type="button" disabled={submitLicenseMutation.isPending} onClick={() => submitLicenseMutation.mutate()}>
+              {submitLicenseMutation.isPending ? "Mengirim…" : "Ajukan Lisensi"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

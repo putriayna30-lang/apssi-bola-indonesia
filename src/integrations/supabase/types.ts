@@ -12,6 +12,31 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       age_categories: {
@@ -87,6 +112,150 @@ export type Database = {
           user_agent?: string | null
         }
         Relationships: []
+      }
+      coach_licenses: {
+        Row: {
+          certificate_file_path: string
+          certificate_hash: string
+          certificate_number: string
+          coach_id: string
+          created_at: string
+          expiry_date: string | null
+          id: string
+          issued_date: string
+          issuing_body: string
+          license_level: Database["public"]["Enums"]["coach_license_level"]
+          rejection_reason: string | null
+          updated_at: string
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          certificate_file_path: string
+          certificate_hash: string
+          certificate_number: string
+          coach_id: string
+          created_at?: string
+          expiry_date?: string | null
+          id?: string
+          issued_date: string
+          issuing_body?: string
+          license_level: Database["public"]["Enums"]["coach_license_level"]
+          rejection_reason?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          certificate_file_path?: string
+          certificate_hash?: string
+          certificate_number?: string
+          coach_id?: string
+          created_at?: string
+          expiry_date?: string | null
+          id?: string
+          issued_date?: string
+          issuing_body?: string
+          license_level?: Database["public"]["Enums"]["coach_license_level"]
+          rejection_reason?: string | null
+          updated_at?: string
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coach_licenses_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "coaches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coach_licenses_verified_by_fkey"
+            columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      coaches: {
+        Row: {
+          apssi_kta_number: string | null
+          coaching_philosophy: string | null
+          created_at: string
+          football_id: string
+          highest_license: Database["public"]["Enums"]["coach_license_level"]
+          id: string
+          rejection_reason: string | null
+          specialization: string
+          status: Database["public"]["Enums"]["coach_status"]
+          updated_at: string
+          user_id: string
+          verified_at: string | null
+          verified_by: string | null
+          years_of_experience: number
+        }
+        ComputedFields: never
+        Insert: {
+          apssi_kta_number?: string | null
+          coaching_philosophy?: string | null
+          created_at?: string
+          football_id: string
+          highest_license?: Database["public"]["Enums"]["coach_license_level"]
+          id?: string
+          rejection_reason?: string | null
+          specialization?: string
+          status?: Database["public"]["Enums"]["coach_status"]
+          updated_at?: string
+          user_id: string
+          verified_at?: string | null
+          verified_by?: string | null
+          years_of_experience?: number
+        }
+        Update: {
+          apssi_kta_number?: string | null
+          coaching_philosophy?: string | null
+          created_at?: string
+          football_id?: string
+          highest_license?: Database["public"]["Enums"]["coach_license_level"]
+          id?: string
+          rejection_reason?: string | null
+          specialization?: string
+          status?: Database["public"]["Enums"]["coach_status"]
+          updated_at?: string
+          user_id?: string
+          verified_at?: string | null
+          verified_by?: string | null
+          years_of_experience?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coaches_football_id_fkey"
+            columns: ["football_id"]
+            isOneToOne: true
+            referencedRelation: "football_ids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coaches_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coaches_verified_by_fkey"
+            columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       consents: {
         Row: {
@@ -1245,6 +1414,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      register_coach_profile: {
+        Args: {
+          _coaching_philosophy?: string
+          _specialization?: string
+          _years_of_experience?: number
+        }
+        Returns: string
+      }
       register_player_to_team: {
         Args: {
           _guardian_consent_id?: string
@@ -1322,6 +1499,19 @@ export type Database = {
           status: Database["public"]["Enums"]["football_id_status"]
           user_id: string
         }[]
+      }
+      submit_coach_license: {
+        Args: {
+          _certificate_file_path: string
+          _certificate_hash: string
+          _certificate_number: string
+          _coach_id: string
+          _expiry_date?: string
+          _issued_date: string
+          _issuing_body: string
+          _license_level: Database["public"]["Enums"]["coach_license_level"]
+        }
+        Returns: string
       }
       submit_identity_verification: {
         Args: {
@@ -1409,6 +1599,16 @@ export type Database = {
         | "scout"
         | "finance_officer"
         | "auditor_readonly"
+      coach_license_level:
+        | "d_national"
+        | "c_afc_pssi"
+        | "b_afc_pssi"
+        | "a_afc_pssi"
+        | "pro_afc"
+        | "gk_level_1"
+        | "gk_level_2"
+        | "fitness_level_1"
+      coach_status: "draft" | "pending" | "verified" | "suspended" | "rejected"
       football_id_status: "pending" | "active" | "suspended" | "revoked"
       organization_kind:
         | "pssi"
@@ -1544,6 +1744,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       app_role: [
@@ -1566,6 +1769,17 @@ export const Constants = {
         "finance_officer",
         "auditor_readonly",
       ],
+      coach_license_level: [
+        "d_national",
+        "c_afc_pssi",
+        "b_afc_pssi",
+        "a_afc_pssi",
+        "pro_afc",
+        "gk_level_1",
+        "gk_level_2",
+        "fitness_level_1",
+      ],
+      coach_status: ["draft", "pending", "verified", "suspended", "rejected"],
       football_id_status: ["pending", "active", "suspended", "revoked"],
       organization_kind: [
         "pssi",

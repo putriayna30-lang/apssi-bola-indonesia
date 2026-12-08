@@ -130,3 +130,12 @@
 - [x] Kartu Pemantauan Transfer: Atlet/wali dapat memantau permohonan mutasi permanen dan peminjaman turnamen secara transparan beserta catatan pengurus klub.
 - [x] Unduh Surat PDF: Atlet/wali dapat mengunduh langsung Surat Rekomendasi Mutasi / Peminjaman Atlet ber-kop resmi APSSI Sulsel dengan QR verifikasi dari halaman profil.
 - [x] Status kesiapan domain Player & Guardian, Club, dan Identity resmi mencapai 95% (Production-Ready).
+
+## Sprint 11 — Fondasi Profil Pelatih dan Lisensi Mandiri
+
+- [x] Tabel `coaches` dan `coach_licenses` tersedia dengan enum tingkatan lisensi dan status pelatih.
+- [x] Bucket privat `coach-certificates` dibatasi 5 MB dan mendukung JPG, PNG, serta PDF.
+- [x] RPC `register_coach_profile` dan `submit_coach_license` terpasang dengan validasi kepemilikan, tanggal, dan anti-duplikasi sertifikat.
+- [x] Kebijakan RLS memisahkan akses profil pelatih, lisensi pribadi, dan pengelolaan APSSI.
+- [x] Halaman profil menyediakan registrasi pelatih, upload sertifikat ber-hash SHA-256, serta kartu status lisensi.
+- [x] Unit test helper dan skrip pgTAP fondasi pelatih tersedia.
