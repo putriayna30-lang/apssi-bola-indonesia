@@ -95,6 +95,14 @@
 - [x] Seluruh error kompilasi TypeScript (`exactOptionalPropertyTypes`, `noPropertyAccessFromIndexSignature`, `noImplicitReturns`, button size variant) terselesaikan.
 - [x] Banner navigasi silang terhubung 3 arah di antara `/admin/verifikasi`, `/admin/pelatih`, dan `/admin/kompetisi`.
 
+## Sprint 17.3 — Penyempurnaan Modul Autentikasi & Registrasi Mandiri
+
+- [x] RPC `record_auth_consent` terpasang untuk pencatatan persetujuan pemrosesan data (UU PDP No. 27/2022).
+- [x] Rute `src/routes/auth.tsx` menyediakan tab Masuk & Daftar via Email/Password, pemulihan kata sandi, dan Google/Lovable SSO.
+- [x] Route guard `_authenticated` meneruskan parameter query `redirect` sehingga pengguna kembali ke halaman tujuan pasca-login.
+- [x] Checkbox persetujuan data afirmatif disertakan pada pendaftaran akun baru.
+- [x] Unit test `src/lib/auth-helpers.test.ts` dan pengujian skema database pgTAP Sprint 17.3 ditambahkan.
+
 ## Keputusan Sprint 2
 
 - Approval verifikasi identitas diarahkan ke scope `platform` sampai pemetaan petugas PSSI/APSSI per kabupaten/kota ditetapkan. RPC menentukan scope di server; pemohon tidak dapat memilih atau memperluas kewenangan.
