@@ -1058,7 +1058,7 @@ export type Database = {
         | {
             Args: {
               _action: string
-              _jersey_number: number
+              _jersey_number?: number
               _registration_id: string
               _rejection_reason?: string
             }
@@ -1082,6 +1082,10 @@ export type Database = {
       }
       can_access_identity_verification: {
         Args: { _verification_id: string }
+        Returns: boolean
+      }
+      cancel_player_transfer: {
+        Args: { _reason?: string; _transfer_id: string }
         Returns: boolean
       }
       check_identity_duplicate_alerts: {
@@ -1213,7 +1217,9 @@ export type Database = {
         Args: { _team_id: string }
         Returns: {
           display_name: string
+          is_loan: boolean
           jersey_number: number
+          loan_end_date: string
           position: string
         }[]
       }

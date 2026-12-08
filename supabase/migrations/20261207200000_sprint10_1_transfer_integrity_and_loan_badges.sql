@@ -342,7 +342,9 @@ $$;
 revoke all on function public.approve_player_registration(uuid, text, integer, text) from public, anon;
 grant execute on function public.approve_player_registration(uuid, text, integer, text) to authenticated;
 
-create or replace function public.get_public_team_roster(_team_id uuid)
+drop function if exists public.get_public_team_roster(uuid);
+
+create function public.get_public_team_roster(_team_id uuid)
 returns table (
 	jersey_number integer,
 	"position" text,
