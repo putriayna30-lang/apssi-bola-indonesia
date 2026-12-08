@@ -1,4 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
 import { Home, ShieldCheck, Building2, IdCard, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -51,9 +52,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+export function PageHeader({ title, subtitle, backTo }: { title: string; subtitle?: string; backTo?: string }) {
   return (
     <header className="bg-hero px-5 pb-6 pt-[calc(env(safe-area-inset-top)+1.25rem)] text-primary-foreground">
+      {backTo ? (
+        <Link to={backTo} className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary-foreground/80 hover:text-primary-foreground">
+          <ArrowLeft className="size-3.5" aria-hidden /> Kembali
+        </Link>
+      ) : null}
       <h1 className="text-xl font-bold tracking-tight">{title}</h1>
       {subtitle ? <p className="mt-1 text-sm text-primary-foreground/75">{subtitle}</p> : null}
     </header>

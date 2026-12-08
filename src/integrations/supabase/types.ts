@@ -1254,6 +1254,30 @@ export type Database = {
         Args: { _organization_id?: string }
         Returns: number
       }
+      get_apssi_license_verification_queue: {
+        Args: { _status?: string }
+        Returns: {
+          apssi_kta_number: string
+          certificate_file_path: string
+          certificate_number: string
+          coach_full_name: string
+          coach_id: string
+          coach_regency: string
+          coach_specialization: string
+          coach_status: string
+          coach_user_id: string
+          coach_years_of_experience: number
+          expiry_date: string
+          football_id_code: string
+          issued_date: string
+          issuing_body: string
+          license_id: string
+          license_level: Database["public"]["Enums"]["coach_license_level"]
+          license_rejection_reason: string
+          license_status: string
+          submitted_at: string
+        }[]
+      }
       get_club_registration_counts: {
         Args: { _organization_id: string }
         Returns: {
@@ -1460,6 +1484,15 @@ export type Database = {
           _pending_verification_id: string
         }
         Returns: undefined
+      }
+      review_coach_license: {
+        Args: {
+          _action: string
+          _custom_kta_number?: string
+          _license_id: string
+          _rejection_reason?: string
+        }
+        Returns: Json
       }
       review_identity_verification: {
         Args: {

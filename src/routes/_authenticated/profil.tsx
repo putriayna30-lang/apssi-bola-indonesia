@@ -24,6 +24,7 @@ import { normalizeIndonesianPhone, validateIndonesianPhone, validateOtpCode } fr
 import { calculateAge } from "@/lib/player-management";
 import { formatRegistrationStatus } from "@/lib/player-transfer";
 import { exportTransferRecommendationPdf } from "@/lib/transfer-pdf-export";
+import { DigitalCoachCard } from "@/components/card/DigitalCoachCard";
 import {
   COACH_SPECIALIZATIONS,
   type CoachLicenseLevel,
@@ -67,6 +68,7 @@ function Profile() {
   const [otpCountdown, setOtpCountdown] = useState(0);
   const [pilotOtpCode, setPilotOtpCode] = useState("");
   const [pdpOpen, setPdpOpen] = useState(false);
+  const [coachCardOpen, setCoachCardOpen] = useState(false);
   useEffect(() => {
     if (otpCountdown <= 0) return;
     const timer = window.setInterval(() => {
@@ -161,7 +163,7 @@ function Profile() {
     queryFn: async () => {
       const { data: coach, error } = await rpcClient
         .from("coaches")
-        .select("id,apssi_kta_number,highest_license,specialization,coaching_philosophy,years_of_experience,status,rejection_reason")
+        .select("id,apssi_kta_number,highest_license,specialization,coaching_philosophy,years_of_experience,status,rejection_reason,verified_at")
         .eq("user_id", data.userId)
         .maybeSingle();
       if (error) throw error;
@@ -658,6 +660,18 @@ function Profile() {
                 <p className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">Alasan penolakan: {coachProfile.data.rejection_reason}</p>
               ) : null}
 
+              {coachProfile.data.status === "verified" ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 w-full gap-1.5 border-amber-400/40 bg-amber-400/10 text-amber-900 hover:bg-amber-400/20 dark:text-amber-300"
+                  onClick={() => setCoachCardOpen(true)}
+                >
+                  <Award className="size-4" aria-hidden /> Buka KTA Digital Pelatih APSSI
+                </Button>
+              ) : null}
+
               <Button type="button" variant="outline" size="sm" className="h-9 w-full gap-1.5" onClick={() => setLicenseDialogOpen(true)}>
                 <PlusCircle className="size-4" aria-hidden /> Ajukan Lisensi Baru
               </Button>
@@ -725,9 +739,15 @@ function Profile() {
             <Select value={teamId} onValueChange={setTeamId}>
               <SelectTrigger className="h-12 w-full bg-card"><SelectValue placeholder="Pilih tim menurut kategori umur" /></SelectTrigger>
               <SelectContent>
-                {availableTeams.data?.map((team) => (
-                  <SelectItem key={team.id} value={team.id}>{team.organizations?.[0]?.name} · {team.age_categories?.[0]?.name} · {team.name}</SelectItem>
-                ))}
+                {availableTeams.data?.map((team) => {
+                  const orgName = (Array.isArray(team.organizations) ? team.organizations[0]?.name : (team.organizations as any)?.name) ?? "Klub";
+                  const catName = (Array.isArray(team.age_categories) ? team.age_categories[0]?.name : (team.age_categories as any)?.name) ?? "";
+                  return (
+                    <SelectItem key={team.id} value={team.id}>
+                      {orgName} · {catName} · {team.name}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
             <div className="grid grid-cols-2 gap-2">
@@ -875,6 +895,26 @@ function Profile() {
           <LogOut className="size-4" aria-hidden /> Keluar
         </Button>
       </div>
+
+      <Dialog open={coachCardOpen} onOpenChange={setCoachCardOpen}>
+        <DialogContent className="max-w-md p-4">
+          <DialogHeader>
+            <DialogTitle>KTA Digital Pelatih APSSI</DialogTitle>
+            <DialogDescription>Kartu Tanda Anggota Pelatih Resmi Asosiasi Pelatih Sepak Bola Seluruh Indonesia</DialogDescription>
+          </DialogHeader>
+          {coachProfile.data ? (
+            <DigitalCoachCard
+              fullName={data.profile?.full_name ?? "Pelatih APSSI"}
+              footballIdCode={data.footballId?.code ?? "-"}
+              apssiKtaNumber={coachProfile.data.apssi_kta_number}
+              highestLicense={coachProfile.data.highest_license}
+              specialization={coachProfile.data.specialization}
+              yearsOfExperience={coachProfile.data.years_of_experience}
+              verifiedAt={coachProfile.data.verified_at}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={otpOpen} onOpenChange={setOtpOpen}>
         <DialogContent className="max-h-[92dvh] max-w-md">

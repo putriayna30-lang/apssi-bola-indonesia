@@ -17,7 +17,7 @@
 | Compliance                      | 0%     | audit_logs, consents, data_access_logs, safeguarding_reports                                                |
 | Player & Guardian               | 95%    | Profil pemain terikat Football ID, registrasi tim, kategori umur, consent wali, serta transfer permanen/pinjaman dengan persetujuan klub asal tersedia |
 | Club                            | 95%    | teams, age_categories, antrean registrasi, portal klub, isolasi organisasi, roster publik, dan portal transfer tersedia |
-| Coach (APSSI)                   | 0%     | coaches, coach_licenses, experiences, education_records                                                     |
+| Coach (APSSI)                   | 80%    | coaches, coach_licenses, pengalaman, verifikasi lisensi, antrean APSSI, KTA digital, dan review portal tersedia |
 | Referee (PSSI)                  | 0%     | referees, referee_licenses, referee_assignments                                                             |
 | Competition & Match             | 0%     | competitions, competition_teams, rules, matches, officials, events, reports, results                        |
 | Development / Education         | 0%     | training_sessions, attendance, assessments, scouting, courses, certificates                                 |
@@ -139,3 +139,12 @@
 - [x] Kebijakan RLS memisahkan akses profil pelatih, lisensi pribadi, dan pengelolaan APSSI.
 - [x] Halaman profil menyediakan registrasi pelatih, upload sertifikat ber-hash SHA-256, serta kartu status lisensi.
 - [x] Unit test helper dan skrip pgTAP fondasi pelatih tersedia.
+
+## Sprint 12 — Portal Verifikasi Lisensi Admin APSSI & KTA Digital Pelatih
+
+- [x] RPC `get_apssi_license_verification_queue` terpasang dengan batas wewenang eksklusif Admin APSSI (Admin PSSI zero cross-write).
+- [x] RPC `review_coach_license` mengevaluasi lisensi tertinggi, menerbitkan nomor KTA APSSI, menyematkan peran `coach` otomatis, dan mencatat audit log.
+- [x] Rute `/admin/pelatih` menyediakan antrean multi-tab, signed URL sertifikat 60 detik dengan log akses PDP, serta dialog verifikasi/penolakan.
+- [x] Komponen `DigitalCoachCard` 3D flip card resmi APSSI Sulsel dengan QR verifikasi terpasang di `/profil`.
+- [x] Penambalan ekstraksi aman relasi many-to-one dropdown tim/organisasi pada formulir pendaftaran pemain di `/profil`.
+- [x] Skrip uji pgTAP Sprint 12 tersedia dan lulus verifikasi.
