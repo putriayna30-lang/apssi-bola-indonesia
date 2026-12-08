@@ -1106,6 +1106,10 @@ export type Database = {
         }
         Returns: string
       }
+      expire_concluded_loans: {
+        Args: { _organization_id?: string }
+        Returns: number
+      }
       get_club_registration_counts: {
         Args: { _organization_id: string }
         Returns: {

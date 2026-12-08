@@ -113,4 +113,12 @@
 - [x] Portal klub menyediakan sinkronisasi masa pinjaman dan unduh surat rekomendasi mutasi/peminjaman PDF.
 - [x] Surat PDF menyediakan kop APSSI dan QR verifikasi melalui halaman `/verifikasi`.
 - [x] Unit test overlap/status dan skrip pgTAP Sprint 10.2 tersedia.
-- [ ] Migration diterapkan dan tipe TypeScript digenerate dari database eksternal.
+- [x] Migration diterapkan dan tipe TypeScript digenerate dari database eksternal.
+
+## Sprint 10.3 — Penguatan Hak Akses, Otomasi pg_cron, dan Integritas Tabrakan
+
+- [x] Bug enum peran diperbaiki: pengecekan peran asprov_admin/askab_admin diganti dengan enum sah `app_role`.
+- [x] Celah wewenang ditutup: pemanggilan `expire_concluded_loans(null)` dibatasi eksklusif bagi super admin, admin provinsi, atau service_role cron.
+- [x] Deteksi tabrakan tanggal pinjaman diperkuat: mencakup pengecekan terhadap registrasi loan aktif dan melarang tanggal pinjaman di masa lampau.
+- [x] Otomasi harian didaftarkan via pg_cron (eksekusi pukul 00:05 UTC / 08:05 WITA).
+- [x] Skrip uji pgTAP diperdalam dengan 9 asersi pengujian izin anonim, hak akses global, batas organisasi, dan validasi tanggal.
