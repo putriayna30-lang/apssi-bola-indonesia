@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { ArrowLeft, Award, CalendarDays, FileDown, LoaderCircle, RefreshCw, ShieldAlert, Trophy, UserCheck, Users, UserX } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -125,6 +125,7 @@ type CompetitionRosterRow = {
   full_name: string;
   jersey_number: number;
   position: "GK" | "DF" | "MF" | "FW";
+  position_name?: string;
   roster_source: "permanent" | "loan";
   birth_date: string;
   player_age: number;
@@ -207,7 +208,19 @@ const registeredCompetitionsQuery = (orgId: string, teamIds: string[]) => ({
       .in("team_id", teamIds)
       .order("created_at", { ascending: false });
     if (error) throw error;
-    return (data ?? []) as RegisteredCompetitionRow[];
+    return (data ?? []).map((row: any) => ({
+      id: row.id,
+      competition_id: row.competition_id,
+      status: row.status,
+      rejection_reason: row.rejection_reason,
+      group_name: row.group_name,
+      notes: row.notes,
+      created_at: row.created_at,
+      competition: Array.isArray(row.competition) ? row.competition[0] ?? null : row.competition,
+      team: Array.isArray(row.team)
+        ? (row.team[0] ? { id: row.team[0].id, name: row.team[0].name, age_categories: Array.isArray(row.team[0].age_categories) ? row.team[0].age_categories[0] ?? null : row.team[0].age_categories } : null)
+        : (row.team ? { id: row.team.id, name: row.team.name, age_categories: Array.isArray(row.team.age_categories) ? row.team.age_categories[0] ?? null : row.team.age_categories } : null),
+    })) as RegisteredCompetitionRow[];
   },
 });
 
@@ -217,7 +230,10 @@ const teamRosterQuery = (competitionTeamId: string) => ({
   queryFn: async (): Promise<CompetitionRosterRow[]> => {
     const { data, error } = await rpcClient.rpc("get_competition_team_roster", { _competition_team_id: competitionTeamId });
     if (error) throw error;
-    return (data ?? []) as CompetitionRosterRow[];
+    return (data ?? []).map((row: any) => ({
+      ...row,
+      position: (row.position ?? row.position_name ?? "MF") as "GK" | "DF" | "MF" | "FW",
+    })) as CompetitionRosterRow[];
   },
 });
 
@@ -238,6 +254,16 @@ const competitionMatchesQuery = (competitionId: string) => ({
     const { data, error } = await rpcClient.rpc("get_competition_matches", { _competition_id: competitionId });
     if (error) throw error;
     return (data ?? []) as any[];
+  },
+});
+
+const matchDetailDspQuery = (matchId: string) => ({
+  queryKey: ["match-detail-dsp-load", matchId],
+  enabled: Boolean(matchId),
+  queryFn: async () => {
+    const { data, error } = await rpcClient.rpc("get_match_detail", { _match_id: matchId });
+    if (error) throw error;
+    return data as any;
   },
 });
 
@@ -307,6 +333,22 @@ function ClubOrganizationPortal() {
   const teamRoster = useQuery(teamRosterQuery(selectedCompetitionTeamRegistrationId));
   const clubCompetitionMatches = useQuery(competitionMatchesQuery(selectedMatchDspRow?.competition_id ?? ""));
   const dspVerifiedRoster = useQuery(teamRosterQuery(selectedCompetitionTeamRegistrationId));
+  const selectedMatchDetail = useQuery(matchDetailDspQuery(selectedMatchId));
+
+  useEffect(() => {
+    if (!selectedMatchId || !selectedMatchDetail.data || !selectedCompetitionTeamRegistrationId) return;
+    const matchInfo = selectedMatchDetail.data.match;
+    if (!matchInfo) return;
+    const isHome = matchInfo.home_team_id === selectedCompetitionTeamRegistrationId;
+    const existingLineup = (isHome ? selectedMatchDetail.data.home_lineup : selectedMatchDetail.data.away_lineup) ?? [];
+    setLineupDraft(existingLineup.length > 0 ? existingLineup.map((player: any) => ({
+      roster_id: player.roster_id,
+      jersey_number: player.jersey_number,
+      position: (player.position ?? player.position_name ?? "MF") as "GK" | "DF" | "MF" | "FW",
+      is_starter: Boolean(player.is_starter),
+      is_captain: Boolean(player.is_captain),
+    })) : []);
+  }, [selectedMatchId, selectedMatchDetail.data, selectedCompetitionTeamRegistrationId]);
   const availableRosterPlayers = useQuery(availableRosterPlayersQuery(selectedCompetitionTeamRegistrationId));
   const [transferScope, setTransferScope] = useState<"incoming" | "outgoing">("incoming");
   const transferQueue = useQuery({ ...transferQueueQuery(orgId, transferScope), enabled: portalTab === "transfers" });
@@ -718,6 +760,13 @@ function ClubOrganizationPortal() {
   const squadSize = validateSquadSize(teamRoster.data?.length ?? 0, selectedSquadCompetition?.min_squad_size ?? 14, selectedSquadCompetition?.max_squad_size ?? 22);
   const dspCompetition = selectedMatchDspRow ? (Array.isArray(selectedMatchDspRow.competition) ? selectedMatchDspRow.competition[0] : selectedMatchDspRow.competition) : null;
   const dspValidation = validateMatchLineupDynamic(lineupDraft, dspCompetition?.match_player_count ?? 11, dspCompetition?.max_substitutes ?? 7);
+  const myTeamMatches = useMemo(() => {
+    if (!selectedCompetitionTeamRegistrationId) return [];
+    return (clubCompetitionMatches.data ?? []).filter((match: any) => {
+      const isParticipant = match.home_competition_team_id === selectedCompetitionTeamRegistrationId || match.away_competition_team_id === selectedCompetitionTeamRegistrationId;
+      return isParticipant && match.status !== "completed" && match.status !== "cancelled";
+    });
+  }, [clubCompetitionMatches.data, selectedCompetitionTeamRegistrationId]);
   const selectedCompetitionTeam = (teams.data ?? []).find((team: any) => team.id === selectedCompetitionTeamId);
   const selectedCompetition = (openCompetitions.data ?? []).find((competition) => competition.competition_id === selectedCompetitionId);
   const selectedTeamCoach = competitionCoachLicenses.data?.find((coach: any) => coach.user_id === selectedCompetitionTeam?.head_coach_user_id);
@@ -1084,7 +1133,8 @@ function ClubOrganizationPortal() {
             <DialogDescription>{dspCompetition?.name ?? "Kompetisi"} · Format {dspCompetition?.match_player_count ?? 11} vs {dspCompetition?.match_player_count ?? 11}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="space-y-2"><Label>Pertandingan</Label><Select value={selectedMatchId} onValueChange={setSelectedMatchId}><SelectTrigger><SelectValue placeholder="Pilih laga mendatang" /></SelectTrigger><SelectContent>{(clubCompetitionMatches.data ?? []).filter((match:any) => match.status !== "completed" && match.status !== "cancelled").map((match:any) => <SelectItem key={match.match_id} value={match.match_id}>{match.round_name} · {new Date(match.match_date).toLocaleString("id-ID")}</SelectItem>)}</SelectContent></Select></div>
+            <div className="space-y-2"><Label>Pertandingan</Label><Select value={selectedMatchId} onValueChange={setSelectedMatchId}><SelectTrigger><SelectValue placeholder="Pilih laga mendatang" /></SelectTrigger><SelectContent>{myTeamMatches.length === 0 ? <div className="p-3 text-center text-xs text-muted-foreground">Belum ada jadwal pertandingan aktif untuk tim ini.</div> : myTeamMatches.map((match:any) => { const isHome = match.home_competition_team_id === selectedCompetitionTeamRegistrationId; const opponentName = isHome ? match.away_team_name : match.home_team_name; return <SelectItem key={match.match_id} value={match.match_id}>{match.round_name} · vs {opponentName} ({isHome ? "Kandang" : "Tandang"}) · {new Date(match.match_date).toLocaleString("id-ID", { dateStyle:"short", timeStyle:"short" })}</SelectItem>; })}</SelectContent></Select></div>
+            {selectedMatchId && selectedMatchDetail.data ? <div className="flex items-center justify-between text-xs">{lineupDraft.length > 0 ? <Badge variant="secondary" className="border border-emerald-300 bg-emerald-100 text-emerald-800">✓ Memuat DSP Tersimpan ({lineupDraft.length} Pemain) · Mode Pembaruan</Badge> : <Badge variant="outline">DSP Baru (Belum Diserahkan)</Badge>}</div> : null}
             <Alert className={dspValidation.isValid ? "border-emerald-300 bg-emerald-50" : "border-orange-300 bg-orange-50"}><ShieldAlert className="size-4" /><AlertTitle>{dspValidation.isValid ? "DSP memenuhi syarat" : "Validasi DSP"}</AlertTitle><AlertDescription>{dspValidation.message}</AlertDescription></Alert>
             {dspVerifiedRoster.isPending ? <p className="text-sm text-muted-foreground">Memuat roster terverifikasi...</p> : (
               <div className="space-y-2">
@@ -1094,7 +1144,7 @@ function ClubOrganizationPortal() {
                   return (
                     <div key={player.roster_id} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-center">
                       <div><p className="text-sm font-semibold">#{player.jersey_number} {player.full_name}</p><p className="text-xs text-muted-foreground">{player.position} · {player.football_id_code}</p></div>
-                      <Button type="button" size="sm" variant={item ? "default" : "outline"} onClick={() => setLineupDraft((current) => current.some((entry) => entry.roster_id === player.roster_id) ? current.filter((entry) => entry.roster_id !== player.roster_id) : [...current, { roster_id:player.roster_id, jersey_number:player.jersey_number, position:player.position, is_starter:false, is_captain:false }])}>{item ? "Dipilih" : "Pilih"}</Button>
+                      <Button type="button" size="sm" variant={item ? "default" : "outline"} onClick={() => setLineupDraft((current) => current.some((entry) => entry.roster_id === player.roster_id) ? current.filter((entry) => entry.roster_id !== player.roster_id) : [...current, { roster_id:player.roster_id, jersey_number:player.jersey_number, position:(player.position ?? player.position_name ?? "MF") as "GK" | "DF" | "MF" | "FW", is_starter:false, is_captain:false }])}>{item ? "Dipilih" : "Pilih"}</Button>
                       {item ? <><Button type="button" size="sm" variant={item.is_starter ? "default" : "outline"} onClick={() => setLineupDraft((current) => current.map((entry) => entry.roster_id === player.roster_id ? { ...entry, is_starter:!entry.is_starter, is_captain:entry.is_captain && !entry.is_starter ? false : entry.is_captain } : entry))}>{item.is_starter ? "Starter" : "Cadangan"}</Button><Button type="button" size="sm" variant={item.is_captain ? "default" : "outline"} disabled={!item.is_starter || (captainCount > 0 && !item.is_captain)} onClick={() => setLineupDraft((current) => current.map((entry) => ({ ...entry, is_captain: entry.roster_id === player.roster_id })))}>Kapten</Button></> : null}
                     </div>
                   );

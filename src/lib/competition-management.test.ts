@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateMatchPoints, formatCompetitionFormat, formatCompetitionStatus, formatCompetitionTeamStatus, formatMatchFormat, formatMatchStatus, formatRosterScreeningStatus, isCoachLicenseEligible, validateCompetitionDates, validateMatchLineupDynamic, validatePlayerAgeEligibility, validateRejectionReason, validateRosterJerseyNumber, validateSquadSize, type LineupSubmissionItem } from "./competition-management";
+import { calculateMatchPoints, formatCompetitionFormat, formatCompetitionStatus, formatCompetitionTeamStatus, formatMatchEvent, formatMatchFormat, formatMatchStatus, formatRosterScreeningStatus, groupStandingsByGroup, isCoachLicenseEligible, validateCompetitionDates, validateMatchLineupDynamic, validatePlayerAgeEligibility, validateRejectionReason, validateRosterJerseyNumber, validateSquadSize, type LineupSubmissionItem } from "./competition-management";
 
 describe("competition-management helper unit tests", () => {
   it("formats labels correctly", () => {
@@ -82,6 +82,24 @@ describe("competition-management helper unit tests", () => {
     expect(formatMatchStatus("in_progress")).toBe("Sedang Berlangsung");
     expect(formatMatchFormat(7)).toContain("7 vs 7");
     expect(formatMatchFormat(11)).toContain("11 vs 11");
+  });
+
+  it("translates match event types and groups standings", () => {
+    expect(formatMatchEvent("goal")).toBe("Gol Lapangan");
+    expect(formatMatchEvent("penalty_goal")).toBe("Gol Penalti");
+    expect(formatMatchEvent("yellow_card")).toBe("Kartu Kuning");
+    expect(formatMatchEvent("red_card")).toBe("Kartu Merah");
+    expect(formatMatchEvent(null)).toBe("Peristiwa");
+
+    const grouped = groupStandingsByGroup([
+      { team_name: "SSB Hasanuddin", group_name: "A", points: 6 },
+      { team_name: "SSB Syekh Yusuf", group_name: "A", points: 3 },
+      { team_name: "Akademi PSM", group_name: "B", points: 6 },
+      { team_name: "SSB Bintang Muda", group_name: null, points: 1 },
+    ]);
+    expect(grouped["Grup A"]).toHaveLength(2);
+    expect(grouped["Grup B"]).toHaveLength(1);
+    expect(grouped["Klasemen Umum"]).toHaveLength(1);
   });
 
   it("validates rejection reasons", () => {

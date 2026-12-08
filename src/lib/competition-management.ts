@@ -132,7 +132,7 @@ export const MATCH_STATUS_LABELS: Record<MatchStatus, string> = {
   scheduled: "Dijadwalkan", in_progress: "Sedang Berlangsung", completed: "Selesai", postponed: "Ditunda", cancelled: "Dibatalkan",
 };
 export const MATCH_EVENT_LABELS: Record<MatchEventType, string> = {
-  goal: "Gol Reguler", penalty_goal: "Gol Penalti", own_goal: "Gol Bunuh Diri", yellow_card: "Kartu Kuning", red_card: "Kartu Merah", substitution_in: "Pemain Masuk", substitution_out: "Pemain Keluar",
+  goal: "Gol Lapangan", penalty_goal: "Gol Penalti", own_goal: "Gol Bunuh Diri", yellow_card: "Kartu Kuning", red_card: "Kartu Merah", substitution_in: "Pemain Masuk", substitution_out: "Pemain Keluar",
 };
 export const MATCH_FORMAT_LABELS: Record<MatchPlayerCount, string> = {
   5: "5 vs 5 (Mini / U-8 s/d U-10)", 7: "7 vs 7 (Festival / U-10 s/d U-12)", 9: "9 vs 9 (Transisi / U-11 s/d U-13)", 11: "11 vs 11 (Penuh / U-13 s/d Senior)",
@@ -157,6 +157,17 @@ export function validateMatchLineupDynamic(lineup: LineupSubmissionItem[], requi
   for (const item of lineup) { if (jerseys.has(item.jersey_number)) return { isValid: false, message: `Nomor punggung ${item.jersey_number} ganda di susunan pemain.` }; jerseys.add(item.jersey_number); }
   return { isValid: true, message: `DSP valid (${starters.length} Starter + ${substitutes.length} Cadangan).` };
 }
+export function groupStandingsByGroup<T extends { group_name?: string | null }>(standings: T[]): Record<string, T[]> {
+  if (!standings || standings.length === 0) return {};
+  return standings.reduce<Record<string, T[]>>((acc, item) => {
+    const rawGroup = item.group_name?.trim();
+    const groupKey = !rawGroup || rawGroup.toLowerCase() === "semua" ? "Klasemen Umum" : `Grup ${rawGroup.replace(/^grup\s+/i, "")}`;
+    if (!acc[groupKey]) acc[groupKey] = [];
+    acc[groupKey].push(item);
+    return acc;
+  }, {});
+}
+
 export interface MatchScoreCalculation { home_score: number; away_score: number; }
 export function calculateMatchPoints(homeScore: number, awayScore: number): { homePoints: number; awayPoints: number } {
   if (homeScore > awayScore) return { homePoints: 3, awayPoints: 0 }; if (homeScore < awayScore) return { homePoints: 0, awayPoints: 3 }; return { homePoints: 1, awayPoints: 1 };

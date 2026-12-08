@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { CalendarDays, LoaderCircle, ShieldAlert, Trophy } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PageHeader } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { supabase } from "@/integrations/supabase/client";
-import { formatMatchFormat, formatMatchStatus } from "@/lib/competition-management";
+import { formatMatchEvent, formatMatchFormat, formatMatchStatus, groupStandingsByGroup } from "@/lib/competition-management";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
@@ -78,6 +78,7 @@ function MatchCenter() {
     },
   });
 
+  const groupedStandings = useMemo(() => groupStandingsByGroup(standings.data ?? []), [standings.data]);
   const selectedCompetition = competitions.data?.find((row: any) => row.id === activeCompetitionId);
   const category = Array.isArray(selectedCompetition?.age_categories) ? selectedCompetition.age_categories[0] : selectedCompetition?.age_categories;
 
@@ -112,9 +113,12 @@ function MatchCenter() {
             )) : <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Belum ada jadwal pertandingan.</div>}
           </TabsContent>
           <TabsContent value="standings" className="mt-4">
-            {standings.isPending ? <p className="py-10 text-center text-sm text-muted-foreground">Memuat klasemen...</p> : standings.data?.length ? (
-              <div className="overflow-x-auto rounded-lg border"><Table><TableHeader><TableRow><TableHead>#</TableHead><TableHead>Klub</TableHead><TableHead>P</TableHead><TableHead>W</TableHead><TableHead>D</TableHead><TableHead>L</TableHead><TableHead>GF</TableHead><TableHead>GA</TableHead><TableHead>GD</TableHead><TableHead>Pts</TableHead></TableRow></TableHeader><TableBody>{standings.data.map((row: any,index:number) => <TableRow key={row.competition_team_id}><TableCell>{index+1}</TableCell><TableCell><p className="font-semibold">{row.team_name}</p><p className="text-[10px] text-muted-foreground">{row.org_name}</p></TableCell><TableCell>{row.played}</TableCell><TableCell>{row.won}</TableCell><TableCell>{row.drawn}</TableCell><TableCell>{row.lost}</TableCell><TableCell>{row.goals_for}</TableCell><TableCell>{row.goals_against}</TableCell><TableCell>{row.goal_difference}</TableCell><TableCell className="font-bold">{row.points}</TableCell></TableRow>)}</TableBody></Table></div>
-            ) : <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Klasemen belum tersedia.</div>}
+            {standings.isPending ? <p className="py-10 text-center text-sm text-muted-foreground">Memuat klasemen...</p> : Object.keys(groupedStandings).length ? Object.entries(groupedStandings).map(([groupTitle, rows]) => (
+              <section key={groupTitle} className="space-y-2">
+                <div className="flex items-center gap-2"><Badge variant="outline" className="text-xs font-bold uppercase">{groupTitle}</Badge><span className="text-xs text-muted-foreground">({rows.length} Tim)</span></div>
+                <div className="overflow-x-auto rounded-lg border bg-card"><Table><TableHeader><TableRow><TableHead className="w-10">#</TableHead><TableHead>Klub</TableHead><TableHead className="text-center">P</TableHead><TableHead className="text-center">W</TableHead><TableHead className="text-center">D</TableHead><TableHead className="text-center">L</TableHead><TableHead className="text-center">GF</TableHead><TableHead className="text-center">GA</TableHead><TableHead className="text-center">GD</TableHead><TableHead className="text-center font-bold">Pts</TableHead></TableRow></TableHeader><TableBody>{rows.map((row: any, index: number) => <TableRow key={row.competition_team_id}><TableCell className="font-semibold text-muted-foreground">{index + 1}</TableCell><TableCell><p className="font-semibold">{row.team_name}</p><p className="text-[10px] text-muted-foreground">{row.org_name}</p></TableCell><TableCell className="text-center">{row.played}</TableCell><TableCell className="text-center">{row.won}</TableCell><TableCell className="text-center">{row.drawn}</TableCell><TableCell className="text-center">{row.lost}</TableCell><TableCell className="text-center">{row.goals_for}</TableCell><TableCell className="text-center">{row.goals_against}</TableCell><TableCell className="text-center font-medium">{row.goal_difference > 0 ? `+${row.goal_difference}` : row.goal_difference}</TableCell><TableCell className="text-center font-bold text-primary">{row.points}</TableCell></TableRow>)}</TableBody></Table></div>
+              </section>
+            )) : <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Klasemen belum tersedia.</div>}
           </TabsContent>
           <TabsContent value="scorers" className="mt-4">
             {topScorers.isPending ? <p className="py-10 text-center text-sm text-muted-foreground">Memuat pencetak gol...</p> : topScorers.data?.length ? (
@@ -135,7 +139,7 @@ function MatchCenter() {
                 const teamName = detail.data.match[`${side}_team_name`];
                 return <section key={side} className="space-y-2"><p className="font-semibold">{teamName}</p>{lineup.length ? <div className="grid gap-2 sm:grid-cols-2">{lineup.map((player:any) => <div key={player.id} className="rounded-lg border p-2 text-xs"><span className="mr-2 font-bold">#{player.jersey_number}</span>{player.player_name}<div className="mt-1 text-muted-foreground">{player.position} · {player.is_starter ? "Starter" : "Cadangan"}{player.is_captain ? " · Kapten" : ""}</div></div>)}</div> : <p className="text-xs text-muted-foreground">DSP belum diserahkan.</p>}</section>;
               })}
-              <section><p className="font-semibold">Linimasa</p>{detail.data.events?.length ? <ul className="mt-2 space-y-2">{detail.data.events.map((event:any) => <li key={event.id} className="rounded bg-muted/40 p-2 text-xs"><strong>{event.minute}'</strong> · #{event.jersey_number} {event.player_name} · {event.event_type}</li>)}</ul> : <p className="mt-2 text-xs text-muted-foreground">Belum ada kejadian tercatat.</p>}</section>
+              <section><p className="font-semibold">Linimasa</p>{detail.data.events?.length ? <ul className="mt-2 space-y-2">{detail.data.events.map((event:any) => <li key={event.id} className="rounded bg-muted/40 p-2 text-xs"><strong>{event.minute}'</strong> · #{event.jersey_number} {event.player_name}{event.notes ? ` (${event.notes})` : ""} · {formatMatchEvent(event.event_type)}</li>)}</ul> : <p className="mt-2 text-xs text-muted-foreground">Belum ada kejadian tercatat.</p>}</section>
             </div>
           ) : <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground"><ShieldAlert className="mx-auto mb-2 size-5" />Detail tidak tersedia.</p>}
           <DialogFooter><Button type="button" variant="outline" onClick={() => setDetailOpen(false)}>Tutup</Button></DialogFooter>
