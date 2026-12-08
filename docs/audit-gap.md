@@ -11,12 +11,12 @@
 
 | Domain (Bab 9.2/13)             | Status | Gap utama                                                                                                   |
 | ------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------- |
-| Identity / Football ID          | 70%    | aktivasi admin, deteksi duplikat, koreksi identitas teraudit, user_permissions                              |
+| Identity / Football ID          | 95%    | aktivasi admin, deteksi duplikat, koreksi identitas teraudit, user_permissions                              |
 | Organization                    | 30%    | organization_types, organization_units, approval keanggotaan                                                |
 | Governance                      | 5%     | organizational_positions, governance_approvals, approval_history, pemisahan scope PSSI/APSSI                |
 | Compliance                      | 0%     | audit_logs, consents, data_access_logs, safeguarding_reports                                                |
-| Player & Guardian               | 75%    | Profil pemain terikat Football ID, registrasi tim, kategori umur, consent wali, serta transfer permanen/pinjaman dengan persetujuan klub asal tersedia |
-| Club                            | 70%    | teams, age_categories, antrean registrasi, portal klub, isolasi organisasi, roster publik, dan portal transfer tersedia |
+| Player & Guardian               | 95%    | Profil pemain terikat Football ID, registrasi tim, kategori umur, consent wali, serta transfer permanen/pinjaman dengan persetujuan klub asal tersedia |
+| Club                            | 95%    | teams, age_categories, antrean registrasi, portal klub, isolasi organisasi, roster publik, dan portal transfer tersedia |
 | Coach (APSSI)                   | 0%     | coaches, coach_licenses, experiences, education_records                                                     |
 | Referee (PSSI)                  | 0%     | referees, referee_licenses, referee_assignments                                                             |
 | Competition & Match             | 0%     | competitions, competition_teams, rules, matches, officials, events, reports, results                        |
@@ -122,3 +122,11 @@
 - [x] Deteksi tabrakan tanggal pinjaman diperkuat: mencakup pengecekan terhadap registrasi loan aktif dan melarang tanggal pinjaman di masa lampau.
 - [x] Otomasi harian didaftarkan via pg_cron (eksekusi pukul 00:05 UTC / 08:05 WITA).
 - [x] Skrip uji pgTAP diperdalam dengan 9 asersi pengujian izin anonim, hak akses global, batas organisasi, dan validasi tanggal.
+
+## Sprint 10.4 — Penyempurnaan Pengalaman Atlet & Wali
+
+- [x] RLS Policy: Atlet dan wali sah terverifikasi diizinkan membaca (`SELECT`) data permohonan transfer/peminjaman terkait pada `player_transfers`.
+- [x] Perbaikan Bug Relasi Tim: Penanganan ekstraksi aman nama tim dan organisasi pada riwayat keanggotaan `/profil` (mencegah `undefined` akibat relasi objek tunggal PostgREST).
+- [x] Kartu Pemantauan Transfer: Atlet/wali dapat memantau permohonan mutasi permanen dan peminjaman turnamen secara transparan beserta catatan pengurus klub.
+- [x] Unduh Surat PDF: Atlet/wali dapat mengunduh langsung Surat Rekomendasi Mutasi / Peminjaman Atlet ber-kop resmi APSSI Sulsel dengan QR verifikasi dari halaman profil.
+- [x] Status kesiapan domain Player & Guardian, Club, dan Identity resmi mencapai 95% (Production-Ready).

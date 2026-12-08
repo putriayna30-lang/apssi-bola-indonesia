@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { LockKeyhole, LogOut, ShieldCheck } from "lucide-react";
+import { LockKeyhole, LogOut, ShieldCheck, ArrowRightLeft, Download } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/AppShell";
@@ -23,6 +23,7 @@ import { legalCorrectionExtension, nameCorrectionNameError, nameCorrectionReason
 import { normalizeIndonesianPhone, validateIndonesianPhone, validateOtpCode } from "@/lib/contact-verification";
 import { calculateAge } from "@/lib/player-management";
 import { formatRegistrationStatus } from "@/lib/player-transfer";
+import { exportTransferRecommendationPdf } from "@/lib/transfer-pdf-export";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
@@ -154,6 +155,38 @@ function Profile() {
   const playerAge = data.identityVerification?.birth_date ? calculateAge(data.identityVerification.birth_date) : null;
   const isMinorPlayer = playerAge !== null && playerAge < 18;
 
+  const handleDownloadTransferPdf = async (transfer: any) => {
+    try {
+      const fromOrg = Array.isArray(transfer.from_organization) ? transfer.from_organization[0]?.name : transfer.from_organization?.name;
+      const toOrg = Array.isArray(transfer.to_organization) ? transfer.to_organization[0]?.name : transfer.to_organization?.name;
+      const fromTeam = Array.isArray(transfer.from_team) ? transfer.from_team[0]?.name : transfer.from_team?.name;
+      const toTeam = Array.isArray(transfer.to_team) ? transfer.to_team[0]?.name : transfer.to_team?.name;
+
+      await exportTransferRecommendationPdf({
+        transferId: transfer.id,
+        playerName: data.profile?.full_name ?? "Atlet APSSI-BolaID",
+        footballIdCode: data.footballId?.code ?? "-",
+        playerAge: playerAge ?? 0,
+        movementType: transfer.movement_type,
+        fromTeamName: fromTeam ?? "Tim Asal",
+        fromOrgName: fromOrg ?? "Klub Asal",
+        toTeamName: toTeam ?? "Tim Tujuan",
+        toOrgName: toOrg ?? "Klub Tujuan",
+        targetJerseyNumber: transfer.target_jersey_number,
+        targetPosition: transfer.target_position ?? "-",
+        tournamentName: transfer.tournament_name,
+        loanStartDate: transfer.loan_start_date,
+        loanEndDate: transfer.loan_end_date,
+        applicantNotes: transfer.applicant_notes,
+        originNotes: transfer.origin_notes,
+        approvedAt: transfer.resolved_at,
+      });
+      toast.success("Surat rekomendasi mutasi/peminjaman berhasil diunduh.");
+    } catch (err: any) {
+      toast.error(err?.message ?? "Gagal membuat dokumen PDF mutasi.");
+    }
+  };
+
   const managedOrganizations = useQuery({
     queryKey: ["my-managed-organizations"],
     queryFn: async () => {
@@ -197,6 +230,37 @@ function Profile() {
         .order("registered_at", { ascending: false });
       if (error) throw error;
       return registrations ?? [];
+    },
+  });
+
+  const myTransfers = useQuery({
+    queryKey: ["my-player-transfers", playerProfile.data?.id],
+    enabled: Boolean(playerProfile.data?.id),
+    queryFn: async () => {
+      const { data: transfers, error } = await rpcClient
+        .from("player_transfers")
+        .select(`
+          id,
+          movement_type,
+          target_jersey_number,
+          target_position,
+          tournament_name,
+          loan_start_date,
+          loan_end_date,
+          status,
+          applicant_notes,
+          origin_notes,
+          created_at,
+          resolved_at,
+          from_organization:organizations!from_organization_id(name),
+          to_organization:organizations!to_organization_id(name),
+          from_team:teams!from_team_id(name),
+          to_team:teams!to_team_id(name)
+        `)
+        .eq("player_id", playerProfile.data!.id)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return transfers ?? [];
     },
   });
 
@@ -506,26 +570,96 @@ function Profile() {
             {registrationHistory.data?.length ? (
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-muted-foreground">Riwayat keanggotaan</p>
-                {registrationHistory.data.map((registration) => (
-                  <div key={registration.id} className="flex items-center justify-between gap-2 rounded-lg border p-3 text-sm">
-                    <div>
-                      <p className="font-medium">
-                        {registration.teams?.[0]?.name} · {registration.position ?? "-"} · #{registration.jersey_number ?? "-"}
-                      </p>
-                      {registration.registration_type === "loan" ? (
-                        <Badge variant="secondary" className="mt-1 border-orange-300 bg-orange-100 text-[10px] text-orange-900 hover:bg-orange-100">
-                          Pinjaman s/d {registration.loan_end_date ? new Date(`${registration.loan_end_date}T00:00:00`).toLocaleDateString("id-ID") : "-"}
-                        </Badge>
-                      ) : (
-                        <span className="text-[10px] text-muted-foreground">Permanen</span>
-                      )}
+                {registrationHistory.data.map((registration) => {
+                  const teamObj = Array.isArray(registration.teams) ? registration.teams[0] : registration.teams;
+                  const teamName = teamObj?.name ?? "Tim";
+                  const orgObj = Array.isArray(teamObj?.organizations) ? teamObj.organizations[0] : teamObj?.organizations;
+                  const orgName = orgObj?.name ? ` (${orgObj.name})` : "";
+
+                  return (
+                    <div key={registration.id} className="flex items-center justify-between gap-2 rounded-lg border p-3 text-sm">
+                      <div>
+                        <p className="font-medium">
+                          {teamName}{orgName} · {registration.position ?? "-"} · #{registration.jersey_number ?? "-"}
+                        </p>
+                        {registration.registration_type === "loan" ? (
+                          <Badge variant="secondary" className="mt-1 border-orange-300 bg-orange-100 text-[10px] text-orange-900 hover:bg-orange-100">
+                            Pinjaman s/d {registration.loan_end_date ? new Date(`${registration.loan_end_date}T00:00:00`).toLocaleDateString("id-ID") : "-"}
+                          </Badge>
+                        ) : (
+                          <span className="text-[10px] text-muted-foreground">Permanen</span>
+                        )}
+                      </div>
+                      {(() => {
+                        const statusBadge = formatRegistrationStatus(registration.status);
+                        return <Badge variant={statusBadge.variant} className="text-[11px]">{statusBadge.label}</Badge>;
+                      })()}
                     </div>
-                    {(() => {
-                      const statusBadge = formatRegistrationStatus(registration.status);
-                      return <Badge variant={statusBadge.variant} className="text-[11px]">{statusBadge.label}</Badge>;
-                    })()}
-                  </div>
-                ))}
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {myTransfers.data?.length ? (
+              <div className="mt-4 space-y-2">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                  <ArrowRightLeft className="size-3.5" aria-hidden /> Permohonan Mutasi & Peminjaman
+                </p>
+                {myTransfers.data.map((transfer: any) => {
+                  const fromOrg = Array.isArray(transfer.from_organization) ? transfer.from_organization[0]?.name : transfer.from_organization?.name;
+                  const toOrg = Array.isArray(transfer.to_organization) ? transfer.to_organization[0]?.name : transfer.to_organization?.name;
+                  const fromTeam = Array.isArray(transfer.from_team) ? transfer.from_team[0]?.name : transfer.from_team?.name;
+                  const toTeam = Array.isArray(transfer.to_team) ? transfer.to_team[0]?.name : transfer.to_team?.name;
+
+                  const statusLabel =
+                    transfer.status === "pending_origin"
+                      ? { label: "Menunggu Klub Asal", variant: "outline" as const }
+                      : transfer.status === "approved"
+                        ? { label: "Disetujui", variant: "default" as const }
+                        : transfer.status === "completed"
+                          ? { label: "Selesai", variant: "secondary" as const }
+                          : transfer.status === "rejected"
+                            ? { label: "Ditolak", variant: "destructive" as const }
+                            : { label: "Dibatalkan", variant: "outline" as const };
+
+                  return (
+                    <div key={transfer.id} className="space-y-2 rounded-lg border bg-muted/20 p-3 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <Badge variant="outline" className="border-primary/30 text-[10px] font-semibold text-primary">
+                            {transfer.movement_type === "loan" ? `Pinjaman Turnamen: ${transfer.tournament_name || "Guest Player"}` : "Mutasi Permanen"}
+                          </Badge>
+                          <p className="mt-1 text-sm font-semibold">
+                            {fromOrg ?? "Klub Asal"} ({fromTeam ?? "-"}) → {toOrg ?? "Klub Tujuan"} ({toTeam ?? "-"})
+                          </p>
+                          {transfer.movement_type === "loan" && transfer.loan_start_date && transfer.loan_end_date ? (
+                            <p className="mt-0.5 text-[11px] text-muted-foreground">
+                              Periode: {new Date(`${transfer.loan_start_date}T00:00:00`).toLocaleDateString("id-ID")} s/d {new Date(`${transfer.loan_end_date}T00:00:00`).toLocaleDateString("id-ID")}
+                            </p>
+                          ) : null}
+                        </div>
+                        <Badge variant={statusLabel.variant} className="shrink-0 text-[10px]">{statusLabel.label}</Badge>
+                      </div>
+                      {transfer.applicant_notes ? (
+                        <p className="rounded border bg-background/80 p-2 text-[11px] text-muted-foreground">
+                          <span className="font-medium text-foreground">Catatan Pemohon:</span> {transfer.applicant_notes}
+                        </p>
+                      ) : null}
+                      {transfer.origin_notes ? (
+                        <p className="rounded border bg-background/80 p-2 text-[11px] text-muted-foreground">
+                          <span className="font-medium text-foreground">Catatan Klub Asal:</span> {transfer.origin_notes}
+                        </p>
+                      ) : null}
+                      {(transfer.status === "approved" || transfer.status === "completed") ? (
+                        <div className="pt-1">
+                          <Button variant="outline" size="sm" className="h-8 w-full gap-1.5 text-xs font-medium text-primary sm:w-auto" onClick={() => void handleDownloadTransferPdf(transfer)}>
+                            <Download className="size-3.5" aria-hidden /> Unduh Surat Mutasi / Rekomendasi (PDF)
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
             ) : null}
           </section>
