@@ -3,27 +3,34 @@ import { useState, type FormEvent } from "react";
 import {
   ShieldCheck,
   Building2,
-  IdCard,
   Trophy,
-  Users,
   GraduationCap,
   ArrowRight,
   Search,
   CheckCircle2,
-  Lock,
-  FileCheck2,
   QrCode,
   MapPin,
+  ChevronRight,
+  Sparkles,
+  Award,
 } from "lucide-react";
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from "@/components/ui/carousel";
+import { Card, CardContent } from "@/components/ui/card";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "APSSI-BolaID - Portal Resmi Ekosistem Sepakbola Sulawesi Selatan" },
+      { title: "APSSI-BolaID — Portal Resmi Sepakbola Sulawesi Selatan" },
       {
         name: "description",
         content:
-          "Satu identitas digital resmi sepakbola Sulawesi Selatan untuk pemain, pelatih, wasit, SSB, dan klub. Dikelola bersama APSSI Sulsel dan Asprov PSSI Sulsel.",
+          "Portal resmi terpadu Asprov PSSI Sulsel dan APSSI Sulsel. Paspor digital atlet, verifikasi KTA, lisensi pelatih, kompetisi usia dini, dan mutasi pemain.",
       },
       { property: "og:title", content: "APSSI-BolaID - Portal Resmi Sepakbola Sulsel" },
       {
@@ -38,9 +45,68 @@ export const Route = createFileRoute("/")({
   component: Homepage,
 });
 
+const HERO_SLIDES = [
+  {
+    tag: "PASPOR DIGITAL ATLET",
+    title: "Satu Identitas Resmi, Melindungi Karier Seumur Hidup",
+    description: "Football ID resmi terdaftar di Asprov PSSI Sulsel dengan QR dinamis anti-fraud, perlindungan anak di bawah 18 tahun, dan kepatuhan UU PDP.",
+    ctaText: "Dapatkan Football ID",
+    ctaLink: "/auth",
+    badgeColor: "bg-primary text-primary-foreground",
+    accent: "from-blue-900 via-slate-900 to-indigo-950",
+  },
+  {
+    tag: "STANDARISASI APSSI SULSEL",
+    title: "Pelatih Berlisensi Resmi Membangun Masa Depan Sepakbola",
+    description: "Pencatatan lisensi D Nasional hingga AFC Pro, kurikulum pembinaan Filanesia, dan penunjukan resmi pelatih kepala tim SSB/Klub.",
+    ctaText: "Direktori Pelatih",
+    ctaLink: "/organisasi",
+    badgeColor: "bg-amber-500 text-slate-950",
+    accent: "from-slate-900 via-amber-950/40 to-slate-950",
+  },
+  {
+    tag: "KOMPETISI & MATCH CENTER",
+    title: "Pusat Jadwal, Klasemen & Formulir DSP Resmi",
+    description: "Dukungan format pertandingan festival 5v5, 7v7, 9v9, hingga 11v11 dengan screening digital terintegrasi dan cetak DSP PDF ber-QR.",
+    ctaText: "Buka Match Center",
+    ctaLink: "/kompetisi",
+    badgeColor: "bg-emerald-600 text-white",
+    accent: "from-slate-900 via-emerald-950/40 to-slate-950",
+  },
+  {
+    tag: "PERLINDUNGAN ATLET ANAK",
+    title: "Safeguarding Terintegrasi untuk Generasi Sepakbola Indonesia",
+    description: "Persetujuan wali digital, data minimum, dan proses verifikasi bertingkat untuk menjaga hak, keselamatan, dan privasi atlet junior.",
+    ctaText: "Buka Portal Wali",
+    ctaLink: "/auth",
+    badgeColor: "bg-sky-500 text-slate-950",
+    accent: "from-slate-900 via-sky-950/50 to-slate-950",
+  },
+] as const;
+
+const QUICK_ACTIONS = [
+  { title: "Cek Keabsahan ID / KTA", subtitle: "Pindai QR atau masukkan nomor ID atlet & lisensi pelatih", icon: QrCode, link: "/verifikasi", badge: "Verifikasi Instan", color: "text-amber-500 bg-amber-500/10 border-amber-500/20" },
+  { title: "Jadwal & Klasemen Turnamen", subtitle: "Lihat hasil laga, susunan pemain, dan top scorer", icon: Trophy, link: "/kompetisi", badge: "Match Center", color: "text-blue-500 bg-blue-500/10 border-blue-500/20" },
+  { title: "Direktori Pelatih APSSI", subtitle: "Cari pelatih berlisensi D Nasional, C, B, A, hingga AFC Pro", icon: GraduationCap, link: "/organisasi", badge: "APSSI Sulsel", color: "text-emerald-500 bg-emerald-500/10 border-emerald-500/20" },
+  { title: "Portal Pengurus SSB & Klub", subtitle: "Kelola skuad, mutasi pemain, dan pendaftaran kompetisi", icon: Building2, link: "/klub", badge: "Manajemen Tim", color: "text-indigo-500 bg-indigo-500/10 border-indigo-500/20" },
+] as const;
+
+const FEATURED_TOURNAMENTS = [
+  { name: "Piala Asprov PSSI Sulsel U-15", category: "U-15 Junior", format: "11 vs 11", status: "Sedang Berlangsung", statusColor: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400", teamsCount: 16, venue: "Stadion Barombong, Makassar" },
+  { name: "Festival Filanesia APSSI Grassroots", category: "U-10 & U-12", format: "7 vs 7", status: "Pendaftaran Dibuka", statusColor: "bg-blue-500/15 text-blue-600 dark:text-blue-400", teamsCount: 24, venue: "Lapangan Karebosi, Makassar" },
+  { name: "Piala Soeratin Rayon Sulsel", category: "U-17 Remaja", format: "11 vs 11", status: "Akan Datang", statusColor: "bg-amber-500/15 text-amber-600 dark:text-amber-400", teamsCount: 20, venue: "Parepare & Bone" },
+] as const;
+
+const SPOTLIGHT_COACHES = [
+  { name: "Syamsuddin Umar", license: "A AFC / PSSI", role: "Instruktur & Dewan Penasihat APSSI Sulsel", region: "Makassar" },
+  { name: "Assegaf Razak", license: "A AFC", role: "Pelatih Kepala Elite Youth", region: "Sulawesi Selatan" },
+  { name: "Yusrifar Djafar", license: "B AFC", role: "Pembina Akademi Grassroots", region: "Gowa / Makassar" },
+] as const;
+
 function Homepage() {
   const navigate = useNavigate();
   const [searchId, setSearchId] = useState("");
+  const [heroIndex, setHeroIndex] = useState(0);
 
   const handleQuickVerify = (event: FormEvent) => {
     event.preventDefault();
@@ -65,7 +131,7 @@ function Homepage() {
             <div className="hidden min-w-0 flex-col sm:flex">
               <div className="flex items-center gap-1.5">
                 <span className="text-base font-extrabold tracking-tight text-foreground sm:text-lg">APSSI-BolaID</span>
-                <span className="rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-bold text-success">SULSEL RESMI</span>
+                <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">PORTAL RESMI SULSEL</span>
               </div>
               <span className="truncate text-[11px] font-medium text-muted-foreground">Ekosistem Digital Sepakbola Sulawesi Selatan</span>
             </div>
@@ -84,131 +150,102 @@ function Homepage() {
         </div>
       </header>
 
-      <section className="relative overflow-hidden bg-hero py-14 text-primary-foreground sm:py-20 lg:py-24">
-        <div className="pointer-events-none absolute inset-0 opacity-10">
-          <div className="absolute -left-20 -top-20 size-96 rounded-full bg-white blur-3xl" />
-          <div className="absolute -bottom-20 right-0 size-96 rounded-full bg-accent blur-3xl" />
-        </div>
-
-        <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
-            <div className="lg:col-span-7">
-              <div className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1 text-xs font-semibold backdrop-blur">
-                <CheckCircle2 className="size-3.5 text-success-foreground" />
-                <span>Pusat Data Terpadu Sepakbola Sulawesi Selatan</span>
-              </div>
-
-              <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-5xl sm:leading-[1.15]">
-                Satu Identitas Digital, Melindungi Seluruh Karier Sepakbola Anda.
-              </h1>
-
-              <p className="mt-4 text-base leading-relaxed text-primary-foreground/85 sm:text-lg">
-                Menghubungkan <strong>Asprov PSSI Sulsel</strong>, <strong>APSSI Sulsel</strong>, 24 Askab/Askot, ratusan SSB/Klub, pelatih berlisensi, dan atlet usia dini dalam satu paspor karier yang sah dan terlindungi UU PDP.
-              </p>
-
-              <div className="mt-8 flex flex-wrap gap-3.5">
-                <Link to="/auth" className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-primary shadow-lg transition-transform hover:-translate-y-0.5 hover:bg-white/95">
-                  <IdCard className="size-4" />
-                  Dapatkan Football ID
-                </Link>
-                <Link to="/kompetisi" className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition-all hover:bg-white/20">
-                  <Trophy className="size-4" />
-                  Jadwal &amp; Klasemen Turnamen
-                </Link>
-                <Link to="/organisasi" className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition-all hover:bg-white/20">
-                  <Building2 className="size-4" />
-                  Direktori Klub dan SSB
-                </Link>
-              </div>
-
-              <div className="mt-8 flex flex-wrap items-center gap-4 text-xs text-primary-foreground/75">
-                <span className="flex items-center gap-1.5"><Lock className="size-3.5" /> Enkripsi KTP dan KK Terverifikasi</span>
-                <span className="flex items-center gap-1.5"><ShieldCheck className="size-3.5" /> Perlindungan Hak Atlet Anak</span>
-                <span className="flex items-center gap-1.5"><FileCheck2 className="size-3.5" /> Dokumen Ber-QR Anti-Fraud</span>
-              </div>
-            </div>
-
-            <div className="lg:col-span-5">
-              <div className="rounded-2xl border border-white/20 bg-card p-6 text-card-foreground shadow-2xl sm:p-8">
-                <div className="flex items-center gap-3 border-b border-border pb-4">
-                  <div className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><QrCode className="size-6" /></div>
-                  <div>
-                    <h2 className="text-base font-bold text-foreground sm:text-lg">Verifikasi Cepat Football ID</h2>
-                    <p className="text-xs text-muted-foreground">Cek status keabsahan atlet, lisensi pelatih, atau KTA</p>
-                  </div>
-                </div>
-
-                <form onSubmit={handleQuickVerify} className="mt-5 space-y-3.5">
-                  <div>
-                    <label htmlFor="football-id-input" className="block text-xs font-semibold text-muted-foreground">Masukkan Nomor Football ID / Kode KTA</label>
-                    <div className="relative mt-1.5">
-                      <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                      <input
-                        id="football-id-input"
-                        type="text"
-                        value={searchId}
-                        onChange={(event) => setSearchId(event.target.value)}
-                        placeholder="Contoh: BID-SS-2026-0001"
-                        className="w-full rounded-xl border border-input bg-background py-2.5 pl-10 pr-4 text-sm font-medium uppercase tracking-wider text-foreground placeholder:normal-case placeholder:tracking-normal placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
-                      />
+      <section className="relative bg-slate-950 text-white">
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          <Carousel
+            opts={{ loop: true }}
+            setApi={(api) => {
+              if (!api) return;
+              const updateIndex = () => setHeroIndex(api.selectedScrollSnap());
+              updateIndex();
+              api.on("select", updateIndex);
+            }}
+            className="w-full"
+          >
+            <CarouselContent>
+              {HERO_SLIDES.map((slide, index) => (
+                <CarouselItem key={index}>
+                  <div className={`relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br ${slide.accent} p-6 shadow-2xl sm:p-10 lg:p-12`}>
+                    <div className="relative z-10 max-w-2xl">
+                      <span className={`inline-block rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider ${slide.badgeColor}`}>{slide.tag}</span>
+                      <h1 className="mt-4 text-2xl font-black leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">{slide.title}</h1>
+                      <p className="mt-3 text-xs leading-relaxed text-slate-300 sm:text-sm lg:text-base">{slide.description}</p>
+                      <div className="mt-6 flex flex-wrap items-center gap-3">
+                        <Link to={slide.ctaLink} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-bold text-slate-950 shadow-md transition-transform hover:scale-105">{slide.ctaText}<ArrowRight className="size-3.5" /></Link>
+                        <Link to="/verifikasi" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur hover:bg-white/10"><QrCode className="size-3.5 text-amber-400" />Pindai QR</Link>
+                      </div>
                     </div>
+                    <Trophy className="pointer-events-none absolute -bottom-12 -right-12 size-72 text-white opacity-15" />
                   </div>
-                  <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground shadow transition-all hover:bg-primary/90">
-                    <ShieldCheck className="size-4" />
-                    Periksa Keabsahan ID
-                  </button>
-                  <div className="pt-2 text-center">
-                    <Link to="/verifikasi" className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
-                      Atau gunakan kamera untuk memindai QR dinamis
-                      <ArrowRight className="size-3" />
-                    </Link>
-                  </div>
-                </form>
-
-                <div className="mt-5 rounded-xl bg-muted/60 p-3 text-[11px] text-muted-foreground">
-                  <p><strong>Catatan:</strong> Verifikasi publik hanya menampilkan data minimum yang disahkan sesuai amanat UU Perlindungan Data Pribadi (UU PDP No. 27/2022).</p>
-                </div>
-              </div>
-            </div>
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+            <div className="hidden sm:block"><CarouselPrevious className="left-4 bg-slate-900/80 text-white hover:bg-slate-800" /><CarouselNext className="right-4 bg-slate-900/80 text-white hover:bg-slate-800" /></div>
+          </Carousel>
+          <div className="mt-4 flex justify-center gap-2" aria-label="Indikator slide">
+            {HERO_SLIDES.map((slide, index) => (
+              <span key={slide.tag} className={`h-1.5 rounded-full transition-all ${heroIndex === index ? "w-8 bg-amber-400" : "w-2 bg-white/30"}`} />
+            ))}
           </div>
         </div>
       </section>
 
-      <section className="border-y border-border bg-card">
-        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-4 sm:gap-8">
-            <div className="flex flex-col border-r border-border/60 pr-4 sm:pr-0"><span className="text-2xl font-black text-primary sm:text-3xl">24</span><span className="mt-1 text-xs font-semibold text-foreground">Kabupaten dan Kota</span><span className="text-[11px] text-muted-foreground">Terintegrasi se-Sulawesi Selatan</span></div>
-            <div className="flex flex-col border-r border-border/60 pr-4 sm:pr-0"><span className="text-2xl font-black text-primary sm:text-3xl">100%</span><span className="mt-1 text-xs font-semibold text-foreground">Kepatuhan UU PDP</span><span className="text-[11px] text-muted-foreground">Log akses berkeamanan tinggi</span></div>
-            <div className="flex flex-col border-r border-border/60 pr-4 sm:pr-0"><span className="text-2xl font-black text-primary sm:text-3xl">Anti-Fraud</span><span className="mt-1 text-xs font-semibold text-foreground">QR Dinamis Terenkripsi</span><span className="text-[11px] text-muted-foreground">Cegah rekayasa usia dan pencurian identitas</span></div>
-            <div className="flex flex-col"><span className="text-2xl font-black text-primary sm:text-3xl">Sah dan Teruji</span><span className="mt-1 text-xs font-semibold text-foreground">Regulasi Mutasi Resmi</span><span className="text-[11px] text-muted-foreground">Transfer permanen dan peminjaman turnamen</span></div>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-16 sm:py-20">
+      <section className="border-y border-border/80 bg-card py-4 shadow-sm">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="text-center">
-            <span className="rounded-full bg-accent/10 px-3 py-1 text-xs font-bold text-accent">EKOSISTEM DIGITAL TERPADU</span>
-            <h2 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">Layanan Khusus untuk Setiap Pelaku Sepakbola</h2>
-            <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">Dirancang untuk menjaga hak pembinaan, integritas kompetisi, dan transparansi administrasi tanpa melebur kewenangan organisasi.</p>
-          </div>
+          <form onSubmit={handleQuickVerify} className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="flex shrink-0 items-center gap-2 text-xs font-bold text-foreground"><ShieldCheck className="size-4 text-primary" /><span>Verifikasi Cepat:</span></div>
+            <div className="relative flex-1"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><input type="text" value={searchId} onChange={(event) => setSearchId(event.target.value)} placeholder="Masukkan Nomor Football ID / Lisensi..." className="w-full rounded-xl border border-input bg-background py-2 pl-9 pr-3 text-xs font-medium uppercase tracking-wider text-foreground placeholder:normal-case placeholder:tracking-normal placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" /></div>
+            <button type="submit" className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow transition hover:bg-primary/90">Cek Keabsahan</button>
+          </form>
+        </div>
+      </section>
 
-          <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            <article className="group rounded-2xl border border-border bg-card p-6 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"><div className="grid size-12 place-items-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground"><Users className="size-6" /></div><h3 className="mt-4 text-base font-bold text-foreground">Pemain dan Wali Sah</h3><p className="mt-2 text-xs leading-relaxed text-muted-foreground">Satu Football ID seumur hidup dengan perlindungan atlet anak di bawah 18 tahun, bukti hubungan keluarga terverifikasi, dan KTA Digital resmi.</p><Link to="/auth" className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">Registrasi Atlet <ArrowRight className="size-3" /></Link></article>
-            <article className="group rounded-2xl border border-border bg-card p-6 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"><div className="grid size-12 place-items-center rounded-xl bg-accent/10 text-accent transition-colors group-hover:bg-accent group-hover:text-white"><GraduationCap className="size-6" /></div><h3 className="mt-4 text-base font-bold text-foreground">Pelatih Lisensi APSSI</h3><p className="mt-2 text-xs leading-relaxed text-muted-foreground">Pencatatan lisensi resmi kepelatihan, portofolio pembinaan klub/SSB, serta akses penunjukan pelatih kepala pada kompetisi terdaftar.</p><Link to="/organisasi" className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">Direktori APSSI <ArrowRight className="size-3" /></Link></article>
-            <article className="group rounded-2xl border border-border bg-card p-6 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"><div className="grid size-12 place-items-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground"><Building2 className="size-6" /></div><h3 className="mt-4 text-base font-bold text-foreground">Klub dan Akademi SSB</h3><p className="mt-2 text-xs leading-relaxed text-muted-foreground">Kelola antrean registrasi skuad, alokasi nomor punggung anti-bentrok, mutasi antar-klub, serta izin peminjaman pemain untuk turnamen.</p><Link to="/klub" className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">Portal Pengurus Klub <ArrowRight className="size-3" /></Link></article>
-            <article className="group rounded-2xl border border-border bg-card p-6 shadow-sm transition-all hover:-translate-y-1 hover:shadow-md"><div className="grid size-12 place-items-center rounded-xl bg-warning/15 text-warning-foreground transition-colors group-hover:bg-warning group-hover:text-white"><Trophy className="size-6" /></div><h3 className="mt-4 text-base font-bold text-foreground">Kompetisi dan Wasit</h3><p className="mt-2 text-xs leading-relaxed text-muted-foreground">Pengecekan keabsahan susunan pemain di lapangan, validasi surat rekomendasi transfer PDF ber-QR, dan verifikasi status aktif tanpa sengketa.</p><Link to="/verifikasi" className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">Alat Verifikasi <ArrowRight className="size-3" /></Link></article>
+      <section className="border-y border-border bg-card py-8">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 gap-6 text-center sm:grid-cols-4">
+            <div className="border-r border-border/60 pr-2"><span className="text-2xl font-black text-primary sm:text-3xl">24</span><p className="mt-1 text-xs font-bold text-foreground">Askab & Askot</p><p className="text-[11px] text-muted-foreground">PSSI Se-Sulsel</p></div>
+            <div className="border-r border-border/60 pr-2"><span className="text-2xl font-black text-primary sm:text-3xl">100+</span><p className="mt-1 text-xs font-bold text-foreground">SSB & Klub</p><p className="text-[11px] text-muted-foreground">Ekosistem Pembinaan</p></div>
+            <div className="border-r border-border/60 pr-2"><span className="text-2xl font-black text-primary sm:text-3xl">QR 30s</span><p className="mt-1 text-xs font-bold text-foreground">Dinamis Anti-Fraud</p><p className="text-[11px] text-muted-foreground">Cegah Pemalsuan ID</p></div>
+            <div><span className="text-2xl font-black text-primary sm:text-3xl">Filanesia</span><p className="mt-1 text-xs font-bold text-foreground">Standar Kurikulum</p><p className="text-[11px] text-muted-foreground">Pembinaan Terstruktur</p></div>
           </div>
         </div>
       </section>
 
-      <section className="border-t border-border bg-muted/30 py-16 sm:py-20">
+      <section className="py-8 sm:py-12">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="text-center"><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">ALUR MUDAH DAN TERSTANDAR</span><h2 className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">3 Langkah Mendapatkan Football ID Resmi</h2><p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">Proses registrasi mandiri transparan dengan validasi bertingkat oleh admin wilayah.</p></div>
-          <div className="mt-12 grid gap-8 md:grid-cols-3">
-            <div className="relative rounded-2xl border border-border bg-card p-6 shadow-sm"><span className="absolute -top-3 left-6 inline-flex size-7 items-center justify-center rounded-full bg-primary text-xs font-black text-primary-foreground">1</span><h4 className="mt-2 text-base font-bold text-foreground">Daftar dan Unggah Berkas</h4><p className="mt-2 text-xs leading-relaxed text-muted-foreground">Buat akun dengan nomor telepon aktif, unggah KTP/KIA/Akte Kelahiran, dan sertakan persetujuan wali digital bila berusia di bawah 18 tahun.</p></div>
-            <div className="relative rounded-2xl border border-border bg-card p-6 shadow-sm"><span className="absolute -top-3 left-6 inline-flex size-7 items-center justify-center rounded-full bg-primary text-xs font-black text-primary-foreground">2</span><h4 className="mt-2 text-base font-bold text-foreground">Verifikasi Dokumen Wilayah</h4><p className="mt-2 text-xs leading-relaxed text-muted-foreground">Admin Askab/Askot dan Asprov memverifikasi keabsahan data, mengecek anti-duplikasi nomor identitas, dan memastikan kelayakan kategori usia.</p></div>
-            <div className="relative rounded-2xl border border-border bg-card p-6 shadow-sm"><span className="absolute -top-3 left-6 inline-flex size-7 items-center justify-center rounded-full bg-primary text-xs font-black text-primary-foreground">3</span><h4 className="mt-2 text-base font-bold text-foreground">Terbit KTA Digital dan Paspor</h4><p className="mt-2 text-xs leading-relaxed text-muted-foreground">Football ID aktif seketika. Kartu digital dengan QR dinamis siap digunakan untuk bergabung ke SSB, registrasi turnamen, atau unduh PDF resolusi cetak.</p></div>
+          <div className="flex items-center justify-between"><div><h2 className="text-lg font-black tracking-tight text-foreground sm:text-2xl">Layanan Ekosistem Utama</h2><p className="mt-0.5 text-xs text-muted-foreground">Pilih portal sesuai peran dan kebutuhan operasional Anda.</p></div></div>
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {QUICK_ACTIONS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link key={item.title} to={item.link} className="group flex min-h-44 flex-col justify-between rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:border-primary/50 hover:shadow-md">
+                  <div><div className="flex items-center justify-between"><div className={`grid size-11 place-items-center rounded-xl border ${item.color}`}><Icon className="size-5" /></div><span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{item.badge}</span></div><h3 className="mt-4 text-sm font-bold text-foreground transition-colors group-hover:text-primary">{item.title}</h3><p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{item.subtitle}</p></div>
+                  <div className="mt-4 flex items-center gap-1 text-xs font-bold text-primary"><span>Buka Layanan</span><ChevronRight className="size-3.5 transition-transform group-hover:translate-x-1" /></div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <section className="border-t border-border/80 bg-muted/30 py-8 sm:py-12">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between"><div><div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-primary"><Trophy className="size-3.5" /><span>KOMPETISI & TURNAMEN RESMI</span></div><h2 className="mt-1 text-lg font-black tracking-tight text-foreground sm:text-2xl">Jadwal & Agenda Turnamen Sulsel</h2></div><Link to="/kompetisi" className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline">Lihat Semua Laga <ArrowRight className="size-3" /></Link></div>
+          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+            {FEATURED_TOURNAMENTS.map((tournament) => (
+              <Card key={tournament.name} className="border-border/80 shadow-sm transition-all hover:shadow-md"><CardContent className="p-5"><div className="flex items-center justify-between"><span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold text-primary">{tournament.category}</span><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${tournament.statusColor}`}>{tournament.status}</span></div><h3 className="mt-3 line-clamp-1 text-sm font-bold text-foreground">{tournament.name}</h3><div className="mt-3 space-y-1.5 text-xs text-muted-foreground"><div className="flex items-center gap-2"><Sparkles className="size-3.5 text-amber-500" /><span>Format {tournament.format} • {tournament.teamsCount} Tim Peserta</span></div><div className="flex items-center gap-2"><MapPin className="size-3.5" /><span className="truncate">{tournament.venue}</span></div></div><div className="mt-4 flex items-center justify-between border-t border-border pt-3"><Link to="/kompetisi" className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">Buka Match Center <ChevronRight className="size-3" /></Link></div></CardContent></Card>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="py-8 sm:py-12">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between"><div><div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-600 dark:text-amber-400"><GraduationCap className="size-3.5" /><span>DIREKTORI RESMI APSSI SULAWESI SELATAN</span></div><h2 className="mt-1 text-lg font-black tracking-tight text-foreground sm:text-2xl">Pelatih Berlisensi Terdaftar</h2></div><Link to="/organisasi" className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline">Semua Pelatih <ArrowRight className="size-3" /></Link></div>
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {SPOTLIGHT_COACHES.map((coach) => (
+              <div key={coach.name} className="flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-5 shadow-sm"><div><div className="flex items-center justify-between"><span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-700 dark:text-amber-300">Lisensi {coach.license}</span><Award className="size-4 text-amber-500" /></div><h3 className="mt-3 text-sm font-bold text-foreground">{coach.name}</h3><p className="mt-1 text-xs text-muted-foreground">{coach.role}</p></div><div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3 text-xs text-muted-foreground"><span className="flex items-center gap-1"><MapPin className="size-3" />{coach.region}</span><span className="flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400"><CheckCircle2 className="size-3" />Terverifikasi APSSI</span></div></div>
+            ))}
           </div>
         </div>
       </section>
