@@ -6,41 +6,93 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
-export type AppRole = Database["public"]["Enums"]["app_role"];
-
 export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
-  graphql_public: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json
-          operationName?: string
-          query?: string
-          variables?: Json
-        }
-        Returns: Json
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
   public: {
     Tables: {
+      admin_mandates: {
+        Row: {
+          created_at: string
+          end_date: string | null
+          granted_by: string | null
+          id: string
+          notes: string | null
+          organization_id: string
+          position: string
+          revocation_reason: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          role: Database["public"]["Enums"]["app_role"]
+          sk_date: string
+          sk_document_url: string | null
+          sk_number: string
+          start_date: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          end_date?: string | null
+          granted_by?: string | null
+          id?: string
+          notes?: string | null
+          organization_id: string
+          position: string
+          revocation_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          role: Database["public"]["Enums"]["app_role"]
+          sk_date?: string
+          sk_document_url?: string | null
+          sk_number: string
+          start_date?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          end_date?: string | null
+          granted_by?: string | null
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          position?: string
+          revocation_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          role?: Database["public"]["Enums"]["app_role"]
+          sk_date?: string
+          sk_document_url?: string | null
+          sk_number?: string
+          start_date?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_mandates_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admin_mandates_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       age_categories: {
         Row: {
           code: string
@@ -297,6 +349,288 @@ export type Database = {
             columns: ["coach_id"]
             isOneToOne: false
             referencedRelation: "coaches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      competition_rosters: {
+        Row: {
+          competition_team_id: string
+          created_at: string
+          id: string
+          jersey_number: number
+          player_id: string
+          position: string
+          roster_source: Database["public"]["Enums"]["roster_source_type"]
+          screened_at: string | null
+          screened_by: string | null
+          screening_notes: string | null
+          screening_status: Database["public"]["Enums"]["roster_screening_status"]
+          transfer_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          competition_team_id: string
+          created_at?: string
+          id?: string
+          jersey_number: number
+          player_id: string
+          position: string
+          roster_source?: Database["public"]["Enums"]["roster_source_type"]
+          screened_at?: string | null
+          screened_by?: string | null
+          screening_notes?: string | null
+          screening_status?: Database["public"]["Enums"]["roster_screening_status"]
+          transfer_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          competition_team_id?: string
+          created_at?: string
+          id?: string
+          jersey_number?: number
+          player_id?: string
+          position?: string
+          roster_source?: Database["public"]["Enums"]["roster_source_type"]
+          screened_at?: string | null
+          screened_by?: string | null
+          screening_notes?: string | null
+          screening_status?: Database["public"]["Enums"]["roster_screening_status"]
+          transfer_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "competition_rosters_competition_team_id_fkey"
+            columns: ["competition_team_id"]
+            isOneToOne: false
+            referencedRelation: "competition_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "competition_rosters_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "competition_rosters_screened_by_fkey"
+            columns: ["screened_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "competition_rosters_transfer_id_fkey"
+            columns: ["transfer_id"]
+            isOneToOne: false
+            referencedRelation: "player_transfers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      competition_teams: {
+        Row: {
+          competition_id: string
+          created_at: string
+          group_name: string | null
+          id: string
+          is_roster_locked: boolean
+          notes: string | null
+          registered_by: string
+          rejection_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          roster_locked_at: string | null
+          roster_locked_by: string | null
+          status: Database["public"]["Enums"]["competition_team_status"]
+          team_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          competition_id: string
+          created_at?: string
+          group_name?: string | null
+          id?: string
+          is_roster_locked?: boolean
+          notes?: string | null
+          registered_by: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          roster_locked_at?: string | null
+          roster_locked_by?: string | null
+          status?: Database["public"]["Enums"]["competition_team_status"]
+          team_id: string
+          updated_at?: string
+        }
+        Update: {
+          competition_id?: string
+          created_at?: string
+          group_name?: string | null
+          id?: string
+          is_roster_locked?: boolean
+          notes?: string | null
+          registered_by?: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          roster_locked_at?: string | null
+          roster_locked_by?: string | null
+          status?: Database["public"]["Enums"]["competition_team_status"]
+          team_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "competition_teams_competition_id_fkey"
+            columns: ["competition_id"]
+            isOneToOne: false
+            referencedRelation: "competitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "competition_teams_registered_by_fkey"
+            columns: ["registered_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "competition_teams_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "competition_teams_roster_locked_by_fkey"
+            columns: ["roster_locked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "competition_teams_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      competitions: {
+        Row: {
+          age_category_id: string
+          allow_rolling_substitutions: boolean
+          banner_url: string | null
+          city_regency: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          end_date: string | null
+          format: Database["public"]["Enums"]["competition_format"]
+          id: string
+          match_duration_minutes: number
+          match_player_count: number
+          max_squad_size: number
+          max_substitutes: number
+          min_coach_license:
+            | Database["public"]["Enums"]["coach_license_level"]
+            | null
+          min_squad_size: number
+          name: string
+          organization_id: string
+          registration_end_date: string
+          registration_start_date: string
+          season: string
+          start_date: string
+          status: Database["public"]["Enums"]["competition_status"]
+          updated_at: string
+          venue: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          age_category_id: string
+          allow_rolling_substitutions?: boolean
+          banner_url?: string | null
+          city_regency?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_date?: string | null
+          format?: Database["public"]["Enums"]["competition_format"]
+          id?: string
+          match_duration_minutes?: number
+          match_player_count?: number
+          max_squad_size?: number
+          max_substitutes?: number
+          min_coach_license?:
+            | Database["public"]["Enums"]["coach_license_level"]
+            | null
+          min_squad_size?: number
+          name: string
+          organization_id: string
+          registration_end_date: string
+          registration_start_date: string
+          season?: string
+          start_date: string
+          status?: Database["public"]["Enums"]["competition_status"]
+          updated_at?: string
+          venue?: string | null
+        }
+        Update: {
+          age_category_id?: string
+          allow_rolling_substitutions?: boolean
+          banner_url?: string | null
+          city_regency?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          end_date?: string | null
+          format?: Database["public"]["Enums"]["competition_format"]
+          id?: string
+          match_duration_minutes?: number
+          match_player_count?: number
+          max_squad_size?: number
+          max_substitutes?: number
+          min_coach_license?:
+            | Database["public"]["Enums"]["coach_license_level"]
+            | null
+          min_squad_size?: number
+          name?: string
+          organization_id?: string
+          registration_end_date?: string
+          registration_start_date?: string
+          season?: string
+          start_date?: string
+          status?: Database["public"]["Enums"]["competition_status"]
+          updated_at?: string
+          venue?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "competitions_age_category_id_fkey"
+            columns: ["age_category_id"]
+            isOneToOne: false
+            referencedRelation: "age_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "competitions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "competitions_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -576,6 +910,241 @@ export type Database = {
           },
         ]
       }
+      match_events: {
+        Row: {
+          competition_team_id: string
+          event_type: Database["public"]["Enums"]["match_event_type"]
+          id: string
+          match_id: string
+          minute: number
+          notes: string | null
+          recorded_at: string
+          recorded_by: string | null
+          roster_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          competition_team_id: string
+          event_type: Database["public"]["Enums"]["match_event_type"]
+          id?: string
+          match_id: string
+          minute: number
+          notes?: string | null
+          recorded_at?: string
+          recorded_by?: string | null
+          roster_id: string
+        }
+        Update: {
+          competition_team_id?: string
+          event_type?: Database["public"]["Enums"]["match_event_type"]
+          id?: string
+          match_id?: string
+          minute?: number
+          notes?: string | null
+          recorded_at?: string
+          recorded_by?: string | null
+          roster_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_events_competition_team_id_fkey"
+            columns: ["competition_team_id"]
+            isOneToOne: false
+            referencedRelation: "competition_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_events_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_events_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_events_roster_id_fkey"
+            columns: ["roster_id"]
+            isOneToOne: false
+            referencedRelation: "competition_rosters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      match_lineups: {
+        Row: {
+          competition_team_id: string
+          id: string
+          is_captain: boolean
+          is_starter: boolean
+          jersey_number: number
+          match_id: string
+          position: string
+          roster_id: string
+          submitted_at: string
+          submitted_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          competition_team_id: string
+          id?: string
+          is_captain?: boolean
+          is_starter?: boolean
+          jersey_number: number
+          match_id: string
+          position: string
+          roster_id: string
+          submitted_at?: string
+          submitted_by?: string | null
+        }
+        Update: {
+          competition_team_id?: string
+          id?: string
+          is_captain?: boolean
+          is_starter?: boolean
+          jersey_number?: number
+          match_id?: string
+          position?: string
+          roster_id?: string
+          submitted_at?: string
+          submitted_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_lineups_competition_team_id_fkey"
+            columns: ["competition_team_id"]
+            isOneToOne: false
+            referencedRelation: "competition_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_lineups_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_lineups_roster_id_fkey"
+            columns: ["roster_id"]
+            isOneToOne: false
+            referencedRelation: "competition_rosters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_lineups_submitted_by_fkey"
+            columns: ["submitted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      matches: {
+        Row: {
+          away_score: number | null
+          away_team_id: string
+          competition_id: string
+          created_at: string
+          created_by: string | null
+          home_score: number | null
+          home_team_id: string
+          id: string
+          match_date: string
+          match_number: number
+          notes: string | null
+          penalty_away_score: number | null
+          penalty_home_score: number | null
+          referee_user_id: string | null
+          round_name: string
+          status: Database["public"]["Enums"]["match_status"]
+          updated_at: string
+          venue: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          away_score?: number | null
+          away_team_id: string
+          competition_id: string
+          created_at?: string
+          created_by?: string | null
+          home_score?: number | null
+          home_team_id: string
+          id?: string
+          match_date: string
+          match_number: number
+          notes?: string | null
+          penalty_away_score?: number | null
+          penalty_home_score?: number | null
+          referee_user_id?: string | null
+          round_name?: string
+          status?: Database["public"]["Enums"]["match_status"]
+          updated_at?: string
+          venue?: string | null
+        }
+        Update: {
+          away_score?: number | null
+          away_team_id?: string
+          competition_id?: string
+          created_at?: string
+          created_by?: string | null
+          home_score?: number | null
+          home_team_id?: string
+          id?: string
+          match_date?: string
+          match_number?: number
+          notes?: string | null
+          penalty_away_score?: number | null
+          penalty_home_score?: number | null
+          referee_user_id?: string | null
+          round_name?: string
+          status?: Database["public"]["Enums"]["match_status"]
+          updated_at?: string
+          venue?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "matches_away_team_id_fkey"
+            columns: ["away_team_id"]
+            isOneToOne: false
+            referencedRelation: "competition_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matches_competition_id_fkey"
+            columns: ["competition_id"]
+            isOneToOne: false
+            referencedRelation: "competitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matches_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matches_home_team_id_fkey"
+            columns: ["home_team_id"]
+            isOneToOne: false
+            referencedRelation: "competition_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matches_referee_user_id_fkey"
+            columns: ["referee_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       name_correction_requests: {
         Row: {
           created_at: string
@@ -688,34 +1257,70 @@ export type Database = {
       }
       organizations: {
         Row: {
+          address: string | null
+          code: string | null
+          contact_email: string | null
+          contact_phone: string | null
           created_at: string
           description: string | null
           id: string
           is_public: boolean
           kind: Database["public"]["Enums"]["organization_kind"]
           name: string
+          org_level: string
+          parent_id: string | null
           regency: string | null
+          regency_id: string | null
         }
         ComputedFields: never
         Insert: {
+          address?: string | null
+          code?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
           created_at?: string
           description?: string | null
           id?: string
           is_public?: boolean
           kind: Database["public"]["Enums"]["organization_kind"]
           name: string
+          org_level?: string
+          parent_id?: string | null
           regency?: string | null
+          regency_id?: string | null
         }
         Update: {
+          address?: string | null
+          code?: string | null
+          contact_email?: string | null
+          contact_phone?: string | null
           created_at?: string
           description?: string | null
           id?: string
           is_public?: boolean
           kind?: Database["public"]["Enums"]["organization_kind"]
           name?: string
+          org_level?: string
+          parent_id?: string | null
           regency?: string | null
+          regency_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "organizations_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organizations_regency_id_fkey"
+            columns: ["regency_id"]
+            isOneToOne: false
+            referencedRelation: "regencies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       phone_verification_codes: {
         Row: {
@@ -1144,6 +1749,37 @@ export type Database = {
         }
         Relationships: []
       }
+      regencies: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          province: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          province?: string
+          type: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          province?: string
+          type?: string
+        }
+        Relationships: []
+      }
       teams: {
         Row: {
           age_category_id: string
@@ -1230,6 +1866,26 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_match_event: {
+        Args: {
+          _competition_team_id: string
+          _event_type: Database["public"]["Enums"]["match_event_type"]
+          _match_id: string
+          _minute: number
+          _notes?: string
+          _roster_id: string
+        }
+        Returns: Json
+      }
+      add_player_to_competition_roster: {
+        Args: {
+          _competition_team_id: string
+          _jersey_number: number
+          _player_id: string
+          _position: string
+        }
+        Returns: string
+      }
       approve_football_id_activation: {
         Args: { _approval_id: string; _notes: string }
         Returns: undefined
@@ -1298,6 +1954,27 @@ export type Database = {
         }
         Returns: string
       }
+      create_competition: {
+        Args: {
+          _age_category_id: string
+          _city_regency?: string
+          _description?: string
+          _end_date?: string
+          _format?: string
+          _max_squad_size?: number
+          _min_coach_license?: string
+          _min_squad_size?: number
+          _name: string
+          _organization_id: string
+          _registration_end_date?: string
+          _registration_start_date?: string
+          _season: string
+          _start_date?: string
+          _status?: string
+          _venue?: string
+        }
+        Returns: string
+      }
       expire_concluded_loans: {
         Args: { _organization_id?: string }
         Returns: number
@@ -1324,6 +2001,20 @@ export type Database = {
           license_rejection_reason: string
           license_status: string
           submitted_at: string
+        }[]
+      }
+      get_available_players_for_competition_roster: {
+        Args: { _competition_team_id: string }
+        Returns: {
+          birth_date: string
+          current_jersey: number
+          football_id_code: string
+          full_name: string
+          player_age: number
+          player_id: string
+          primary_position: string
+          roster_source: string
+          transfer_id: string
         }[]
       }
       get_club_registration_counts: {
@@ -1382,6 +2073,78 @@ export type Database = {
           transfer_id: string
         }[]
       }
+      get_competition_matches: {
+        Args: { _competition_id: string }
+        Returns: {
+          away_competition_team_id: string
+          away_group_name: string
+          away_org_name: string
+          away_score: number
+          away_team_name: string
+          competition_id: string
+          home_competition_team_id: string
+          home_group_name: string
+          home_org_name: string
+          home_score: number
+          home_team_name: string
+          match_date: string
+          match_duration_minutes: number
+          match_id: string
+          match_number: number
+          match_player_count: number
+          penalty_away_score: number
+          penalty_home_score: number
+          round_name: string
+          status: Database["public"]["Enums"]["match_status"]
+          venue: string
+        }[]
+      }
+      get_competition_standings: {
+        Args: { _competition_id: string }
+        Returns: {
+          competition_team_id: string
+          drawn: number
+          goal_difference: number
+          goals_against: number
+          goals_for: number
+          group_name: string
+          lost: number
+          org_name: string
+          played: number
+          points: number
+          team_name: string
+          won: number
+        }[]
+      }
+      get_competition_team_roster: {
+        Args: { _competition_team_id: string }
+        Returns: {
+          birth_date: string
+          football_id_code: string
+          full_name: string
+          jersey_number: number
+          player_age: number
+          player_id: string
+          position: string
+          position_name: string
+          roster_id: string
+          roster_source: string
+          screened_at: string
+          screening_notes: string
+          screening_status: string
+        }[]
+      }
+      get_competition_top_scorers: {
+        Args: { _competition_id: string; _limit?: number }
+        Returns: {
+          goals_count: number
+          jersey_number: number
+          org_name: string
+          player_name: string
+          roster_id: string
+          team_name: string
+        }[]
+      }
       get_duplicate_investigation_details: {
         Args: { _verification_id: string }
         Returns: {
@@ -1397,6 +2160,11 @@ export type Database = {
           status: string
           user_id: string
         }[]
+      }
+      get_match_detail: { Args: { _match_id: string }; Returns: Json }
+      get_match_dsp_print_data: {
+        Args: { _competition_team_id: string; _match_id: string }
+        Returns: Json
       }
       get_my_data_access_logs: {
         Args: Record<PropertyKey, never>
@@ -1433,6 +2201,31 @@ export type Database = {
           position: string
         }[]
       }
+      get_open_competitions_for_club: {
+        Args: { _organization_id: string }
+        Returns: {
+          age_category_code: string
+          age_category_name: string
+          city_regency: string
+          competition_id: string
+          competition_name: string
+          eligible_teams_count: number
+          end_date: string
+          format: string
+          max_squad_size: number
+          min_coach_license: string
+          min_squad_size: number
+          organizer_kind: string
+          organizer_name: string
+          registered_teams_count: number
+          registration_end_date: string
+          registration_start_date: string
+          season: string
+          start_date: string
+          status: string
+          venue: string
+        }[]
+      }
       get_public_coaches_directory: {
         Args: {
           _license_level?: string
@@ -1463,19 +2256,41 @@ export type Database = {
           position: string
         }[]
       }
+      get_regional_branches_summary: {
+        Args: { _kind?: string }
+        Returns: {
+          apssi_active_mandates_count: number
+          apssi_org_id: string
+          apssi_org_name: string
+          pssi_active_mandates_count: number
+          pssi_org_id: string
+          pssi_org_name: string
+          regency_code: string
+          regency_id: string
+          regency_name: string
+          regency_type: string
+        }[]
+      }
+      grant_admin_mandate: {
+        Args: {
+          _end_date?: string
+          _notes?: string
+          _organization_id: string
+          _position: string
+          _role: Database["public"]["Enums"]["app_role"]
+          _sk_date: string
+          _sk_document_url?: string
+          _sk_number: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
         Returns: boolean
-      }
-      select_user_persona: {
-        Args: {
-          _metadata?: Json
-          _persona: string
-        }
-        Returns: Json
       }
       log_sensitive_data_access: {
         Args: {
@@ -1526,6 +2341,22 @@ export type Database = {
         }
         Returns: undefined
       }
+      record_auth_consent: {
+        Args: { _consent_type?: string; _terms_version?: string }
+        Returns: string
+      }
+      record_match_result: {
+        Args: {
+          _away_score: number
+          _home_score: number
+          _match_id: string
+          _notes?: string
+          _penalty_away?: number
+          _penalty_home?: number
+          _status?: Database["public"]["Enums"]["match_status"]
+        }
+        Returns: Json
+      }
       register_coach_profile: {
         Args: {
           _coaching_philosophy?: string
@@ -1543,6 +2374,15 @@ export type Database = {
           _user_id: string
         }
         Returns: string
+      }
+      register_team_to_competition: {
+        Args: { _competition_id: string; _notes?: string; _team_id: string }
+        Returns: string
+      }
+      remove_match_event: { Args: { _event_id: string }; Returns: Json }
+      remove_player_from_competition_roster: {
+        Args: { _roster_id: string }
+        Returns: boolean
       }
       request_phone_verification_otp: {
         Args: { _phone: string }
@@ -1582,6 +2422,15 @@ export type Database = {
         }
         Returns: Json
       }
+      review_competition_team: {
+        Args: {
+          _action: string
+          _competition_team_id: string
+          _group_name?: string
+          _rejection_reason?: string
+        }
+        Returns: Json
+      }
       review_identity_verification: {
         Args: {
           _approval_id: string
@@ -1609,6 +2458,27 @@ export type Database = {
         }
         Returns: undefined
       }
+      revoke_admin_mandate: {
+        Args: { _mandate_id: string; _reason: string }
+        Returns: Json
+      }
+      schedule_competition_match: {
+        Args: {
+          _away_team_id: string
+          _competition_id: string
+          _home_team_id: string
+          _match_date: string
+          _match_number: number
+          _notes?: string
+          _round_name: string
+          _venue?: string
+        }
+        Returns: Json
+      }
+      screen_competition_roster_player: {
+        Args: { _action: string; _notes?: string; _roster_id: string }
+        Returns: Json
+      }
       search_football_ids: {
         Args: { _query: string }
         Returns: {
@@ -1620,6 +2490,10 @@ export type Database = {
           status: Database["public"]["Enums"]["football_id_status"]
           user_id: string
         }[]
+      }
+      select_user_persona: {
+        Args: { _metadata?: Json; _persona: string }
+        Returns: Json
       }
       submit_coach_license: {
         Args: {
@@ -1663,6 +2537,10 @@ export type Database = {
         }
         Returns: string
       }
+      submit_match_dsp: {
+        Args: { _competition_team_id: string; _lineup: Json; _match_id: string }
+        Returns: Json
+      }
       submit_name_correction_request: {
         Args: {
           _legal_document_path: string
@@ -1670,6 +2548,14 @@ export type Database = {
           _requested_name: string
         }
         Returns: string
+      }
+      toggle_competition_team_roster_lock: {
+        Args: {
+          _competition_team_id: string
+          _locked: boolean
+          _notes?: string
+        }
+        Returns: Json
       }
       verify_football_id: {
         Args: { _code: string }
@@ -1730,7 +2616,29 @@ export type Database = {
         | "gk_level_2"
         | "fitness_level_1"
       coach_status: "draft" | "pending" | "verified" | "suspended" | "rejected"
+      competition_format: "group_and_knockout" | "full_league" | "knockout"
+      competition_status:
+        | "draft"
+        | "registration_open"
+        | "ongoing"
+        | "completed"
+        | "cancelled"
+      competition_team_status: "pending" | "approved" | "rejected" | "withdrawn"
       football_id_status: "pending" | "active" | "suspended" | "revoked"
+      match_event_type:
+        | "goal"
+        | "penalty_goal"
+        | "own_goal"
+        | "yellow_card"
+        | "red_card"
+        | "substitution_in"
+        | "substitution_out"
+      match_status:
+        | "scheduled"
+        | "in_progress"
+        | "completed"
+        | "postponed"
+        | "cancelled"
       organization_kind:
         | "pssi"
         | "apssi"
@@ -1740,6 +2648,8 @@ export type Database = {
         | "eo"
         | "venue"
         | "partner"
+      roster_screening_status: "pending" | "verified" | "rejected"
+      roster_source_type: "permanent" | "loan"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1865,9 +2775,6 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       app_role: [
@@ -1901,7 +2808,32 @@ export const Constants = {
         "fitness_level_1",
       ],
       coach_status: ["draft", "pending", "verified", "suspended", "rejected"],
+      competition_format: ["group_and_knockout", "full_league", "knockout"],
+      competition_status: [
+        "draft",
+        "registration_open",
+        "ongoing",
+        "completed",
+        "cancelled",
+      ],
+      competition_team_status: ["pending", "approved", "rejected", "withdrawn"],
       football_id_status: ["pending", "active", "suspended", "revoked"],
+      match_event_type: [
+        "goal",
+        "penalty_goal",
+        "own_goal",
+        "yellow_card",
+        "red_card",
+        "substitution_in",
+        "substitution_out",
+      ],
+      match_status: [
+        "scheduled",
+        "in_progress",
+        "completed",
+        "postponed",
+        "cancelled",
+      ],
       organization_kind: [
         "pssi",
         "apssi",
@@ -1912,6 +2844,8 @@ export const Constants = {
         "venue",
         "partner",
       ],
+      roster_screening_status: ["pending", "verified", "rejected"],
+      roster_source_type: ["permanent", "loan"],
     },
   },
 } as const
