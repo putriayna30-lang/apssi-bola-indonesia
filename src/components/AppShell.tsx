@@ -14,9 +14,10 @@ const tabs = [
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useLocation().pathname;
   const isHomepage = pathname === "/";
+  const isAuthPage = pathname === "/auth";
   const isAdminPortal = pathname.startsWith("/admin");
 
-  if (isHomepage) {
+  if (isHomepage || isAuthPage) {
     return (
       <div className="flex min-h-dvh w-full flex-col bg-background">
         <main className="flex-1 w-full">{children}</main>

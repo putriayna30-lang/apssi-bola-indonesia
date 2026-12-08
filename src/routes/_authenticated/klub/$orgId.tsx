@@ -1,10 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { zodValidator } from "@tanstack/zod-adapter";
 import { ArrowLeft, Award, CalendarDays, FileDown, LoaderCircle, RefreshCw, ShieldAlert, Trophy, UserCheck, Users, UserX } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PageHeader } from "@/components/AppShell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -24,11 +22,26 @@ import { buildMatchDspPrintPayload, formatCompetitionTeamStatus, formatRosterScr
 import { exportMatchDspOfficialPdf } from "@/lib/dsp-pdf-export";
 
 const rpcClient = supabase as unknown as SupabaseClient;
-const searchSchema = z.object({
-  status: z.enum(["pending", "approved", "rejected", "released"]).default("pending").catch("pending"),
-  team: z.string().optional(),
-  category: z.string().optional(),
-});
+
+type ClubSearch = {
+  status: "pending" | "approved" | "rejected" | "released";
+  team?: string | undefined;
+  category?: string | undefined;
+};
+
+function validateClubSearch(raw: Record<string, unknown>): ClubSearch {
+  const validStatuses = ["pending", "approved", "rejected", "released"] as const;
+  const rawStatus = typeof raw["status"] === "string" ? raw["status"] : "pending";
+  const status = validStatuses.includes(rawStatus as (typeof validStatuses)[number])
+    ? (rawStatus as (typeof validStatuses)[number])
+    : "pending";
+
+  return {
+    status,
+    team: typeof raw["team"] === "string" && raw["team"].trim() ? raw["team"].trim() : undefined,
+    category: typeof raw["category"] === "string" && raw["category"].trim() ? raw["category"].trim() : undefined,
+  };
+}
 type QueueRow = {
   registration_id: string;
   team_id: string;
@@ -295,7 +308,7 @@ const ageCategoriesQuery = {
 };
 
 export const Route = createFileRoute("/_authenticated/klub/$orgId")({
-  validateSearch: zodValidator(searchSchema),
+  validateSearch: validateClubSearch,
   loader: ({ context, params }) => Promise.all([
     context.queryClient.ensureQueryData(queueQuery(params.orgId)),
     context.queryClient.ensureQueryData(teamsQuery(params.orgId)),
