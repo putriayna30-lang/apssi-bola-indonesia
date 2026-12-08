@@ -11,9 +11,33 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { sanitizeRedirectPath, validateEmail, validateFullName, validatePassword, validatePasswordConfirmation } from "@/lib/auth-helpers";
+import { determinePostLoginRoute, sanitizeRedirectPath, validateEmail, validateFullName, validatePassword, validatePasswordConfirmation } from "@/lib/auth-helpers";
 
 const rpcClient = supabase as unknown as SupabaseClient;
+
+async function resolveUserRedirect(userId: string, requestedRedirect?: string): Promise<string> {
+  try {
+    const [rolesRes, membershipsRes] = await Promise.all([
+      supabase.from("user_roles").select("role").eq("user_id", userId),
+      supabase.from("organization_memberships").select("status,organizations(kind)").eq("user_id", userId),
+    ]);
+    if (rolesRes.error) throw rolesRes.error;
+    if (membershipsRes.error) throw membershipsRes.error;
+
+    const roles = (rolesRes.data ?? []).map((role) => role.role);
+    const memberships = (membershipsRes.data ?? []) as Array<{
+      status: string;
+      organizations: { kind?: string } | null;
+    }>;
+    return determinePostLoginRoute({
+      roles,
+      memberships,
+      ...(requestedRedirect !== undefined ? { explicitRedirect: requestedRedirect } : {}),
+    });
+  } catch {
+    return sanitizeRedirectPath(requestedRedirect);
+  }
+}
 
 type AuthSearch = { redirect?: string | undefined };
 
@@ -38,7 +62,6 @@ export const Route = createFileRoute("/auth")({
 function AuthPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
-  const targetPath = sanitizeRedirectPath(search.redirect);
 
   const [authTab, setAuthTab] = useState<"login" | "register">("login");
   const [busy, setBusy] = useState<string | null>(null);
@@ -60,18 +83,28 @@ function AuthPage() {
   const [recoverySubmitting, setRecoverySubmitting] = useState(false);
 
   useEffect(() => {
+    let active = true;
+    const redirectSession = async (userId: string) => {
+      const path = await resolveUserRedirect(userId, search.redirect);
+      if (active) await navigate({ to: path as never, replace: true });
+    };
     void supabase.auth.getSession().then(({ data }) => {
-      if (data.session) void navigate({ to: targetPath, replace: true });
+      if (data.session) void redirectSession(data.session.user.id);
     });
-    const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") {
         setRecoveryOpen(true);
         return;
       }
-      if (event === "SIGNED_IN" && session) void navigate({ to: targetPath, replace: true });
+      if (event === "SIGNED_IN" && session) {
+        queueMicrotask(() => void redirectSession(session.user.id));
+      }
     });
-    return () => data.subscription.unsubscribe();
-  }, [navigate, targetPath]);
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
+  }, [navigate, search.redirect]);
 
   async function handleOAuth(provider: "google") {
     setBusy(provider);
@@ -91,10 +124,11 @@ function AuthPage() {
 
     setBusy("email-login");
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: loginEmail.trim(), password: loginPassword });
+      const { data, error } = await supabase.auth.signInWithPassword({ email: loginEmail.trim(), password: loginPassword });
       if (error) throw error;
       toast.success("Berhasil masuk.");
-      void navigate({ to: targetPath, replace: true });
+      const path = await resolveUserRedirect(data.user.id, search.redirect);
+      await navigate({ to: path as never, replace: true });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Email atau kata sandi tidak cocok.");
     } finally {
@@ -126,7 +160,8 @@ function AuthPage() {
         const { error: consentError } = await rpcClient.rpc("record_auth_consent", { _consent_type: "data_processing", _terms_version: "v1.0" });
         if (consentError) throw consentError;
         toast.success("Pendaftaran berhasil. Selamat datang di APSSI-BolaID!");
-        void navigate({ to: targetPath, replace: true });
+        const path = await resolveUserRedirect(signUpData.session.user.id, search.redirect);
+        await navigate({ to: path as never, replace: true });
       } else {
         toast.success("Akun berhasil dibuat! Silakan periksa inbox email Anda untuk verifikasi.");
         setAuthTab("login");
@@ -168,7 +203,11 @@ function AuthPage() {
       setRecoveryOpen(false);
       setRecoveryPassword("");
       setRecoveryConfirm("");
-      void navigate({ to: targetPath, replace: true });
+      const { data } = await supabase.auth.getUser();
+      if (data.user) {
+        const path = await resolveUserRedirect(data.user.id, search.redirect);
+        await navigate({ to: path as never, replace: true });
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Pembaruan kata sandi gagal.");
     } finally {

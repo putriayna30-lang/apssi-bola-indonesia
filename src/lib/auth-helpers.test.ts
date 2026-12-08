@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  determinePostLoginRoute,
   sanitizeRedirectPath,
   validateEmail,
   validateFullName,
@@ -37,5 +38,53 @@ describe("auth-helpers unit test suite", () => {
     expect(sanitizeRedirectPath("//malicious.com")).toBe("/football-id");
     expect(sanitizeRedirectPath("/klub/ssb-makassar")).toBe("/klub/ssb-makassar");
     expect(sanitizeRedirectPath("/kompetisi?matchId=abc")).toBe("/kompetisi?matchId=abc");
+  });
+
+  it("prioritizes explicit valid redirect over default roles", () => {
+    expect(
+      determinePostLoginRoute({
+        roles: ["player"],
+        explicitRedirect: "/kompetisi?id=turnamen-u15",
+      }),
+    ).toBe("/kompetisi?id=turnamen-u15");
+  });
+
+  it("routes administrators to /admin", () => {
+    for (const role of [
+      "platform_super_admin",
+      "pssi_provincial_admin",
+      "pssi_regional_admin",
+      "apssi_provincial_admin",
+      "apssi_regional_admin",
+    ]) {
+      expect(determinePostLoginRoute({ roles: [role] })).toBe("/admin");
+    }
+  });
+
+  it("routes club managers and active club members to /klub", () => {
+    expect(determinePostLoginRoute({ roles: ["club_manager"] })).toBe("/klub");
+    expect(
+      determinePostLoginRoute({
+        roles: ["player"],
+        memberships: [{ status: "active", organizations: { kind: "club" } }],
+      }),
+    ).toBe("/klub");
+  });
+
+  it("routes referees to /kompetisi", () => {
+    expect(determinePostLoginRoute({ roles: ["referee"] })).toBe("/kompetisi");
+  });
+
+  it("routes coaches and parents to /profil", () => {
+    expect(determinePostLoginRoute({ roles: ["coach"] })).toBe("/profil");
+    expect(determinePostLoginRoute({ roles: ["parent"] })).toBe("/profil");
+  });
+
+  it("routes users without roles to persona onboarding", () => {
+    expect(determinePostLoginRoute({ roles: [] })).toBe("/football-id");
+    expect(determinePostLoginRoute({ roles: null })).toBe("/football-id");
+    expect(determinePostLoginRoute({ roles: ["player"], explicitRedirect: "/football-id" })).toBe(
+      "/football-id",
+    );
   });
 });

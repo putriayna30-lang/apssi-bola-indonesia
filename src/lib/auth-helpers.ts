@@ -39,3 +39,44 @@ export function sanitizeRedirectPath(rawPath?: string | null): string {
   if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return "/football-id";
   return trimmed;
 }
+
+export interface PostLoginRoutingParams {
+  roles?: string[] | null;
+  memberships?: Array<{ status: string; organizations?: { kind?: string } | null }> | null;
+  explicitRedirect?: string | null;
+}
+
+export function determinePostLoginRoute(params: PostLoginRoutingParams): string {
+  const { roles = [], memberships = [], explicitRedirect } = params;
+
+  if (explicitRedirect) {
+    const sanitized = sanitizeRedirectPath(explicitRedirect);
+    if (sanitized !== "/football-id") return sanitized;
+  }
+
+  if (!roles || roles.length === 0) return "/football-id";
+
+  const adminRoles = [
+    "platform_super_admin",
+    "pssi_provincial_admin",
+    "pssi_regional_admin",
+    "apssi_provincial_admin",
+    "apssi_regional_admin",
+  ];
+  if (roles.some((role) => adminRoles.includes(role))) return "/admin";
+
+  if (
+    roles.includes("club_manager") ||
+    memberships?.some(
+      (membership) =>
+        membership.status === "active" && membership.organizations?.kind === "club",
+    )
+  ) {
+    return "/klub";
+  }
+
+  if (roles.includes("referee")) return "/kompetisi";
+  if (roles.includes("coach") || roles.includes("parent")) return "/profil";
+
+  return "/football-id";
+}

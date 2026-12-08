@@ -11,7 +11,7 @@ import {
   LoaderCircle,
   ShieldCheck,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PageHeader } from "@/components/AppShell";
@@ -164,6 +164,7 @@ function IdentityVerificationPage() {
   const verificationQuery = useQuery(identityVerificationQuery(identity.userId));
   const queryClient = useQueryClient();
   const [step, setStep] = useState<Step>(1);
+  const [editingRejected, setEditingRejected] = useState(false);
   const [form, setForm] = useState<VerificationForm>({
     fullName: identity.profile?.full_name ?? "",
     birthDate: "",
@@ -354,6 +355,16 @@ function IdentityVerificationPage() {
   }
 
   const verification = verificationQuery.data;
+  useEffect(() => {
+    if (verification?.status !== "rejected") return;
+    setForm((current) => ({
+      ...current,
+      fullName: verification.full_name || current.fullName,
+      birthDate: verification.birth_date || current.birthDate,
+      cityId: verification.city_id || current.cityId,
+      documentType: verification.document_type || current.documentType,
+    }));
+  }, [verification]);
   const isMinor = form.birthDate ? isMinorAge(form.birthDate) : false;
   const stageLabels = isMinor
     ? ["Data Diri", "Dokumen", "Otorisasi Wali", "Tinjau", "Kirim"]
@@ -392,6 +403,25 @@ function IdentityVerificationPage() {
           </Alert>
         ) : verification && verification.status !== "rejected" ? (
           <VerificationStatusPanel verification={verification} />
+        ) : verification?.status === "rejected" && !editingRejected ? (
+          <Alert variant="destructive">
+            <CircleAlert className="size-4" aria-hidden />
+            <AlertTitle>Pengajuan perlu diperbaiki</AlertTitle>
+            <AlertDescription className="mt-2 space-y-3">
+              <p>{verification.rejection_reason || "Silakan periksa kembali data dan dokumen Anda."}</p>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 border-destructive/40 text-foreground"
+                onClick={() => {
+                  setEditingRejected(true);
+                  setStep(1);
+                }}
+              >
+                Perbaiki Berkas Pengajuan
+              </Button>
+            </AlertDescription>
+          </Alert>
         ) : (
           <>
             {verification?.status === "rejected" ? (
@@ -818,12 +848,63 @@ function VerificationStatusPanel({ verification }: { verification: VerificationS
         </div>
       </div>
       {verification.status === "verified" ? (
-        <Button asChild className="mt-5 min-h-12 w-full gap-2">
-          <Link to="/football-id">
-            Lihat Football ID <ArrowRight className="size-4" aria-hidden />
-          </Link>
-        </Button>
-      ) : null}
+        <div className="mt-5 space-y-4">
+          <p className="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm font-semibold text-success">
+            Football ID aktif dan siap digunakan.
+          </p>
+          <div className="grid gap-2">
+            <Button asChild className="min-h-12 justify-between gap-2">
+              <Link to="/football-id">
+                Lihat Football ID &amp; KTA Digital <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="min-h-12 justify-between gap-2">
+              <Link to="/organisasi">
+                Daftar ke Klub / SSB Terdekat <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="min-h-12 justify-between gap-2">
+              <Link to="/kompetisi">
+                Jelajahi Turnamen Resmi <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <ol className="mt-5 space-y-4 border-l-2 border-border pl-4" aria-label="Pelacakan status verifikasi">
+            <li className="relative">
+              <span className="absolute -left-[1.42rem] top-1 flex size-4 items-center justify-center rounded-full bg-success text-success-foreground">
+                <Check className="size-3" aria-hidden />
+              </span>
+              <p className="text-sm font-semibold">Pengajuan Diterima</p>
+              <p className="text-xs text-muted-foreground">Dikirim {submittedAt}</p>
+            </li>
+            <li className="relative">
+              <span className={`absolute -left-[1.42rem] top-1 size-4 rounded-full border-2 ${verification.status === "under_review" ? "border-accent bg-accent/20" : "border-muted-foreground/40 bg-background"}`} />
+              <p className="text-sm font-semibold">Verifikasi Dokumen &amp; Keabsahan</p>
+              <p className="text-xs leading-5 text-muted-foreground">
+                {verification.status === "under_review"
+                  ? "Dokumen sedang ditinjau verifikator PSSI / APSSI."
+                  : "Menunggu pemeriksaan verifikator PSSI / APSSI."} Estimasi SLA 1x24 jam kerja.
+              </p>
+            </li>
+            <li className="relative">
+              <span className="absolute -left-[1.42rem] top-1 size-4 rounded-full border-2 border-muted-foreground/40 bg-background" />
+              <p className="text-sm font-semibold">Aktivasi Kartu &amp; Barcode Pertandingan</p>
+              <p className="text-xs text-muted-foreground">Aktif setelah verifikasi selesai.</p>
+            </li>
+          </ol>
+          <div className="mt-5 grid gap-2 sm:grid-cols-2">
+            <Button asChild className="min-h-11 gap-2">
+              <Link to="/football-id">Buka Football ID Saya <ArrowRight className="size-4" aria-hidden /></Link>
+            </Button>
+            <Button asChild variant="outline" className="min-h-11 gap-2">
+              <Link to="/profil">Lengkapi Profil Saya <ArrowRight className="size-4" aria-hidden /></Link>
+            </Button>
+          </div>
+        </>
+      )}
     </section>
   );
 }

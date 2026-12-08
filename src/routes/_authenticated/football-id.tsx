@@ -36,8 +36,28 @@ function dynamicQrTokenQuery(userId: string) {
   });
 }
 
+function identityTrackingQuery(userId: string) {
+  return queryOptions({
+    queryKey: ["identity-verification-tracking", userId],
+    queryFn: async () => {
+      const { data: verification, error } = await supabase
+        .from("identity_verifications")
+        .select("status,created_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return verification;
+    },
+  });
+}
+
 export const Route = createFileRoute("/_authenticated/football-id")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(myIdentityQuery),
+  loader: async ({ context }) => {
+    const identity = await context.queryClient.ensureQueryData(myIdentityQuery);
+    await context.queryClient.ensureQueryData(identityTrackingQuery(identity.userId));
+  },
   head: () => ({
     meta: [
       { title: "Football ID Saya — APSSI-BolaID" },
@@ -53,6 +73,7 @@ export const Route = createFileRoute("/_authenticated/football-id")({
 
 function MyId() {
   const { data } = useSuspenseQuery(myIdentityQuery);
+  const verificationTracking = useQuery(identityTrackingQuery(data.userId));
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const fid = data.footballId;
@@ -158,20 +179,31 @@ function MyId() {
     }
   }
 
+  async function copyAthleteData() {
+    if (!fid) return;
+    const text = `[APSSI-BolaID] Nama: ${data.profile?.full_name || "Belum diisi"} | ID: ${fid.code} | Status: Aktif Terverifikasi`;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Biodata resmi dan Football ID berhasil disalin.");
+    } catch {
+      toast.error("Data tidak dapat disalin. Periksa izin clipboard browser.");
+    }
+  }
+
   return (
     <div>
       <PageHeader title="Football ID Saya" subtitle="Kartu identitas digital resmi." />
       <div className="px-5 pt-5">
         {!active || !data.identityVerification?.verified_at ? (
-          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5 shadow-sm">
+            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5 shadow-sm">
             <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400"><ShieldCheck className="size-5" /><h3 className="text-sm font-bold">Football ID Menunggu Verifikasi</h3></div>
             <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">Kartu Paspor Digital &amp; Barcode Pertandingan hanya akan aktif setelah biodata lengkap dan dokumen identitas diverifikasi oleh Asosiasi.</p>
             <div className="mt-4 space-y-2 rounded-xl border border-border/80 bg-card p-3 text-xs">
               <div className="flex items-center justify-between"><span>1. Pemilihan Peran Operasional</span><span className="font-bold text-emerald-600">✓ Selesai</span></div>
-              <div className="flex items-center justify-between"><span>2. Dokumen KTP / Akta Kelahiran</span><span className={data.identityVerification ? "font-bold text-emerald-600" : "font-bold text-amber-600"}>{data.identityVerification ? "✓ Diajukan" : "Belum Diajukan"}</span></div>
+              <div className="flex items-center justify-between gap-3"><span>2. Dokumen KTP / Akta Kelahiran</span><span className={verificationTracking.data ? "shrink-0 font-bold text-emerald-600" : "shrink-0 font-bold text-amber-600"}>{verificationTracking.data?.status === "verified" ? "✓ Terverifikasi" : verificationTracking.data?.status === "under_review" ? "Sedang ditinjau" : verificationTracking.data?.status === "pending" ? "Diajukan" : verificationTracking.data?.status === "rejected" ? "Perlu diperbaiki" : "Belum diajukan"}</span></div>
               <div className="flex items-center justify-between"><span>3. Foto Profil &amp; Keabsahan</span><span className={data.profile?.avatar_url ? "font-bold text-emerald-600" : "font-bold text-muted-foreground"}>{data.profile?.avatar_url ? "✓ Lengkap" : "Menunggu"}</span></div>
             </div>
-            <div className="mt-4 flex flex-col gap-2"><Link to="/verifikasi-identitas" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow hover:bg-primary/90">Lengkapi Verifikasi Identitas Sekarang</Link><Link to="/profil" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted">Buka Profil Saya</Link></div>
+            <div className="mt-4 flex flex-col gap-2"><Link to="/verifikasi-identitas" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow hover:bg-primary/90">Lihat Tahapan &amp; Status Tinjauan Dokumen</Link><Link to="/profil" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted">Buka Profil Saya</Link></div>
           </div>
         ) : fid ? (
           <div className="space-y-4">
@@ -187,6 +219,21 @@ function MyId() {
               staticVerificationUrl={staticVerificationUrl}
               expiresIn={token?.expires_in ?? 0}
             />
+            <section className="rounded-xl border bg-card p-4" aria-label="Aksi cepat kartu digital">
+              <h2 className="text-sm font-bold">Aksi Cepat Kartu Digital</h2>
+              <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                <Button type="button" variant="outline" className="min-h-11 gap-2" onClick={() => void copyAthleteData()}>
+                  <Copy className="size-4" aria-hidden /> Salin Data Atlet/ID
+                </Button>
+                <Button asChild variant="outline" className="min-h-11 gap-2">
+                  <Link to="/kompetisi"><ChevronRight className="size-4" aria-hidden /> Akses Turnamen Terbuka</Link>
+                </Button>
+                <Button type="button" className="min-h-11 gap-2" disabled={exportingPdf} onClick={() => void exportPdf()}>
+                  {exportingPdf ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" aria-hidden />}
+                  {exportingPdf ? "Menyiapkan PDF..." : "Unduh KTA PDF CR-80"}
+                </Button>
+              </div>
+            </section>
             {tokenQuery.isError ? (
               <Alert variant="destructive"><AlertTitle>QR live belum dapat dimuat</AlertTitle><AlertDescription>Periksa koneksi, lalu segarkan QR. Jangan gunakan tangkapan layar untuk verifikasi pertandingan.</AlertDescription></Alert>
             ) : null}
