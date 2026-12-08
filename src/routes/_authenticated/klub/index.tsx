@@ -28,9 +28,10 @@ function ClubPortalIndex() {
     queryKey: ["club-queue-counts", organizations.map((organization) => organization.id)],
     enabled: organizations.length > 0,
     queryFn: async () => Promise.all(organizations.map(async (organization) => {
-      const { data, error } = await rpcClient.rpc("get_club_registration_queue", { _organization_id: organization.id });
+      const { data, error } = await rpcClient.rpc("get_club_registration_counts", { _organization_id: organization.id });
       if (error) throw error;
-      return { organizationId: organization.id, pending: (data ?? []).filter((row) => row.status === "pending").length };
+      const counts = (data ?? []) as Array<{ pending_count: number }>;
+      return { organizationId: organization.id, pending: counts[0]?.pending_count ?? 0 };
     })),
   });
 

@@ -12,6 +12,31 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       age_categories: {
@@ -892,14 +917,24 @@ export type Database = {
         Args: { _approval_id: string; _notes: string }
         Returns: undefined
       }
-      approve_player_registration: {
-        Args: {
-          _action: string
-          _jersey_number?: number
-          _registration_id: string
-        }
-        Returns: undefined
-      }
+      approve_player_registration:
+        | {
+            Args: {
+              _action: string
+              _jersey_number?: number
+              _registration_id: string
+            }
+            Returns: undefined
+          }
+        | {
+            Args: {
+              _action: string
+              _jersey_number: number
+              _registration_id: string
+              _rejection_reason?: string
+            }
+            Returns: undefined
+          }
       assign_identity_verification_scope: {
         Args: { _approval_id: string; _organization: string }
         Returns: undefined
@@ -923,6 +958,32 @@ export type Database = {
           full_name: string
           id: string
           status: string
+        }[]
+      }
+      get_club_registration_counts: {
+        Args: { _organization_id: string }
+        Returns: {
+          approved_count: number
+          pending_count: number
+          rejected_count: number
+        }[]
+      }
+      get_club_registration_queue: {
+        Args: { _organization_id: string }
+        Returns: {
+          age_category_code: string
+          football_id_code: string
+          guardian_verified: boolean
+          is_minor: boolean
+          player_age: number
+          player_full_name: string
+          position: string
+          registered_at: string
+          registration_id: string
+          requested_jersey: number
+          status: string
+          team_id: string
+          team_name: string
         }[]
       }
       get_duplicate_investigation_details: {
@@ -956,6 +1017,33 @@ export type Database = {
       get_my_dynamic_qr_token: {
         Args: Record<PropertyKey, never>
         Returns: Json
+      }
+      get_my_guardian_consents_for_player: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          consent_id: string
+          granted_at: string
+          guardian_name: string
+          guardian_verified: boolean
+          relationship: string
+        }[]
+      }
+      get_my_managed_organizations: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          kind: Database["public"]["Enums"]["organization_kind"]
+          name: string
+          position: string
+        }[]
+      }
+      get_public_team_roster: {
+        Args: { _team_id: string }
+        Returns: {
+          display_name: string
+          jersey_number: number
+          position: string
+        }[]
       }
       has_role: {
         Args: {
@@ -1266,6 +1354,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       app_role: [

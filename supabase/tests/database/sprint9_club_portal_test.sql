@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(6);
+select plan(8);
 
 insert into auth.users (
 	id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -106,6 +106,17 @@ select is(
 	(select display_name from public.get_public_team_roster('a3000000-0000-4000-8000-000000000001') where jersey_number = 7),
 	'A. R.',
 	'roster publik menyamarkan nama atlet anak menjadi inisial'
+);
+
+select set_config('request.jwt.claim.sub', 'a1000000-0000-4000-8000-000000000001', true);
+select isnt_empty(
+	$$select * from public.get_club_registration_queue('a2000000-0000-4000-8000-000000000001')$$,
+	'manajer klub A dapat memuat antrean pemain klubnya dengan profil yang valid'
+);
+select results_eq(
+	$$select pending_count, approved_count from public.get_club_registration_counts('a2000000-0000-4000-8000-000000000001')$$,
+	$$values (1::bigint, 2::bigint)$$,
+	'hitungan ringkas status pendaftaran akurat'
 );
 
 select * from finish();
