@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Building2, Copy, Download, LoaderCircle, Printer, RefreshCw } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { Building2, ChevronRight, Copy, Download, LoaderCircle, Printer, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import { myIdentityQuery } from "@/lib/me";
 import { orgKindLabel } from "@/lib/labels";
 import { buildVerificationUrl, type DynamicQrPayload } from "@/lib/digital-card";
 import { downloadKtaPdf } from "@/lib/kta-pdf-export";
+import { ONBOARDING_PERSONAS, type OnboardingPersona } from "@/lib/onboarding";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
@@ -52,9 +53,13 @@ export const Route = createFileRoute("/_authenticated/football-id")({
 
 function MyId() {
   const { data } = useSuspenseQuery(myIdentityQuery);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const fid = data.footballId;
   const [printOpen, setPrintOpen] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [selectedPersona, setSelectedPersona] = useState<OnboardingPersona | null>(null);
+  const [submittingPersona, setSubmittingPersona] = useState(false);
   const tokenQuery = useQuery({
     ...dynamicQrTokenQuery(data.userId),
     enabled: Boolean(fid),
@@ -101,6 +106,25 @@ function MyId() {
     }
   }
 
+  async function handleSelectPersona(persona: OnboardingPersona) {
+    setSelectedPersona(persona);
+    setSubmittingPersona(true);
+    try {
+      const { data: result, error } = await rpcClient.rpc("select_user_persona", {
+        _persona: persona,
+      });
+      if (error) throw error;
+      toast.success("Peran berhasil dipilih!");
+      await queryClient.invalidateQueries({ queryKey: ["me", "identity"] });
+      const target = (result as { redirect_route?: string } | null)?.redirect_route || "/football-id";
+      void navigate({ to: target });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal menyimpan peran.");
+    } finally {
+      setSubmittingPersona(false);
+    }
+  }
+
   async function copyVerificationLink() {
     if (!fid) return;
     const url = dynamicVerificationUrl ?? staticVerificationUrl;
@@ -116,6 +140,35 @@ function MyId() {
     <div>
       <PageHeader title="Football ID Saya" subtitle="Kartu identitas digital resmi." />
       <div className="px-5 pt-5">
+        {data.roles.length === 0 && (
+          <div className="mb-5 rounded-2xl border border-primary/20 bg-primary/5 p-5 shadow-sm">
+            <div className="flex items-center gap-2">
+              <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">1</span>
+              <h3 className="font-bold text-foreground">Tentukan Peran Utama Anda</h3>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+              Selamat datang di ekosistem sepakbola Sulawesi Selatan. Pilih peran Anda untuk membuka fitur dan formulir yang sesuai.
+            </p>
+            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {ONBOARDING_PERSONAS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => void handleSelectPersona(item.key)}
+                  disabled={submittingPersona}
+                  className="flex min-h-28 flex-col items-start justify-between rounded-xl border border-border/80 bg-card p-3.5 text-left transition hover:border-primary/50 hover:bg-accent/50 focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                  <div className="flex w-full items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-primary">{item.badge}</span>
+                    {submittingPersona && selectedPersona === item.key ? <LoaderCircle className="size-4 animate-spin text-muted-foreground" /> : <ChevronRight className="size-4 text-muted-foreground" />}
+                  </div>
+                  <h4 className="mt-1 text-sm font-bold text-foreground">{item.title}</h4>
+                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.description}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {fid ? (
           <div className="space-y-4">
             <DigitalFootballCard

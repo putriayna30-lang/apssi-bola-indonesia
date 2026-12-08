@@ -6,6 +6,8 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
+export type AppRole = Database["public"]["Enums"]["app_role"];
+
 export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
@@ -1467,6 +1469,13 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      select_user_persona: {
+        Args: {
+          _metadata?: Json
+          _persona: Database["public"]["Enums"]["app_role"]
+        }
+        Returns: Json
       }
       log_sensitive_data_access: {
         Args: {

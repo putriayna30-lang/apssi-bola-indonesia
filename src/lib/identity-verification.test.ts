@@ -105,8 +105,15 @@ describe("identity verification rules", () => {
     expect(validateIdentityFile(file, "selfie")).toBe("Swafoto harus berupa gambar JPEG atau PNG.");
   });
 
-  it("rejects a future birth date", () => {
-    expect(isValidBirthDate("2026-12-08", new Date("2026-12-07T12:00:00"))).toBe(false);
+  it("accepts past birth dates regardless of local time and timezone offsets", () => {
+    expect(isValidBirthDate("2010-05-15", new Date("2026-12-08T12:00:00"))).toBe(true);
+    expect(isValidBirthDate("2000-01-01", new Date("2026-12-08T00:00:00"))).toBe(true);
+    expect(isValidBirthDate("2016-02-29", new Date("2026-12-08T12:00:00"))).toBe(true);
+  });
+
+  it("rejects invalid calendar dates or future dates", () => {
+    expect(isValidBirthDate("2021-02-29", new Date("2026-12-08T12:00:00"))).toBe(false);
+    expect(isValidBirthDate("2029-01-01", new Date("2026-12-08T12:00:00"))).toBe(false);
   });
 
   it("formats the date input limit using the local calendar date", () => {
