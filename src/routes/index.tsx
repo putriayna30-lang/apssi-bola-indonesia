@@ -25,6 +25,7 @@ import {
   type CarouselApi,
 } from "@/components/ui/carousel";
 import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/")({
@@ -142,6 +143,7 @@ function Homepage() {
   const navigate = useNavigate();
   const [searchId, setSearchId] = useState("");
   const [heroIndex, setHeroIndex] = useState(0);
+  const [heroHovered, setHeroHovered] = useState(false);
   const [heroApi, setHeroApi] = useState<CarouselApi>();
   const [tournamentApi, setTournamentApi] = useState<CarouselApi>();
   const [coachApi, setCoachApi] = useState<CarouselApi>();
@@ -167,7 +169,7 @@ function Homepage() {
     });
   }, []);
 
-  useEffect(() => { if (!heroApi) return; const timer = setInterval(() => heroApi.scrollNext(), 6000); return () => clearInterval(timer); }, [heroApi]);
+  useEffect(() => { if (!heroApi || heroHovered) return; const timer = setInterval(() => heroApi.scrollNext(), 6000); return () => clearInterval(timer); }, [heroApi, heroHovered]);
   useEffect(() => { if (!tournamentApi) return; const timer = setInterval(() => tournamentApi.scrollNext(), 7000); return () => clearInterval(timer); }, [tournamentApi]);
   useEffect(() => { if (!coachApi) return; const timer = setInterval(() => coachApi.scrollNext(), 6500); return () => clearInterval(timer); }, [coachApi]);
   useEffect(() => { if (!apssiApi) return; const timer = setInterval(() => apssiApi.scrollNext(), 7500); return () => clearInterval(timer); }, [apssiApi]);
@@ -184,7 +186,7 @@ function Homepage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground antialiased selection:bg-accent selection:text-white">
-      <header className="sticky top-0 z-50 border-b border-border/80 bg-background/95 backdrop-blur-md">
+      <header className="sticky top-0 z-50 border-b border-border/80 os-glass">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex shrink-0 items-center gap-2">
@@ -214,7 +216,24 @@ function Homepage() {
         </div>
       </header>
 
-      <section className="relative bg-slate-950 text-white">
+      <div className="border-b border-border/70 bg-card">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+          <div className="flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">
+            <ShieldCheck className="size-4 shrink-0 text-primary" />
+            <span className="truncate">Pusat Data Sepakbola Usia Dini &amp; Amatir Sulawesi Selatan</span>
+            <span className="ml-auto hidden whitespace-nowrap text-muted-foreground lg:inline">Musim 2026/2027 · UU PDP Aktif · WITA</span>
+          </div>
+          <form onSubmit={handleQuickVerify} className="flex min-w-0 gap-2 lg:w-[420px]">
+            <div className="relative min-w-0 flex-1">
+              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input type="text" value={searchId} onChange={(event) => setSearchId(event.target.value)} placeholder="ID atlet atau nama klub" className="min-h-11 w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30" />
+            </div>
+            <button type="submit" className="min-h-11 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground">Cek</button>
+          </form>
+        </div>
+      </div>
+
+      <section className="relative bg-primary text-primary-foreground" onMouseEnter={() => setHeroHovered(true)} onMouseLeave={() => setHeroHovered(false)}>
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           <Carousel
             opts={{ loop: true }}
@@ -255,7 +274,7 @@ function Homepage() {
         </div>
       </section>
 
-      <section className="border-y border-border/80 bg-card py-4 shadow-sm">
+      <section className="hidden border-y border-border/80 bg-card py-4 shadow-sm">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <form onSubmit={handleQuickVerify} className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="flex shrink-0 items-center gap-2 text-xs font-bold text-foreground"><ShieldCheck className="size-4 text-primary" /><span>Verifikasi Cepat:</span></div>
@@ -279,11 +298,11 @@ function Homepage() {
       <section className="py-8 sm:py-12">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between"><div><h2 className="text-lg font-black tracking-tight text-foreground sm:text-2xl">Layanan Ekosistem Utama</h2><p className="mt-0.5 text-xs text-muted-foreground">Pilih portal sesuai peran dan kebutuhan operasional Anda.</p></div></div>
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             {QUICK_ACTIONS.map((item) => {
               const Icon = item.icon;
               return (
-                <Link key={item.title} to={item.link} className="group flex min-h-44 flex-col justify-between rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition-all hover:-translate-y-1 hover:border-primary/50 hover:shadow-md">
+                <Link key={item.title} to={item.link} className="group os-card-hover flex min-h-44 flex-col justify-between rounded-lg border border-border/80 bg-card p-4 shadow-sm sm:p-5">
                   <div><div className="flex items-center justify-between"><div className={`grid size-11 place-items-center rounded-xl border ${item.color}`}><Icon className="size-5" /></div><span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{item.badge}</span></div><h3 className="mt-4 text-sm font-bold text-foreground transition-colors group-hover:text-primary">{item.title}</h3><p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{item.subtitle}</p></div>
                   <div className="mt-4 flex items-center gap-1 text-xs font-bold text-primary"><span>Buka Layanan</span><ChevronRight className="size-3.5 transition-transform group-hover:translate-x-1" /></div>
                 </Link>
@@ -294,6 +313,21 @@ function Homepage() {
       </section>
 
       <section className="border-t border-border/80 bg-muted/30 py-8 sm:py-12">
+        <div className="mx-auto grid max-w-7xl gap-4 px-4 sm:px-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,.65fr)] lg:px-8">
+          <Card className="min-w-0 overflow-hidden rounded-lg border-border/80">
+            <CardContent className="p-0">
+              <div className="flex items-center justify-between border-b px-4 py-3">
+                <div><p className="text-xs font-semibold text-primary">Jadwal kompetisi</p><h2 className="text-base font-bold">Agenda resmi terbaru</h2></div>
+                <Link to="/kompetisi" className="text-xs font-bold text-primary">Lihat semua</Link>
+              </div>
+              <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Kompetisi</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Kategori</TableHead></TableRow></TableHeader><TableBody>{dbTournaments.length ? dbTournaments.slice(0, 5).map((row) => <TableRow key={row.id} className="os-table-row"><TableCell className="font-semibold">{row.name}</TableCell><TableCell><span className="rounded-full bg-primary/10 px-2 py-1 text-[10px] font-semibold text-primary">{row.status}</span></TableCell><TableCell className="text-right text-muted-foreground">{row.age_categories?.name ?? "Semua kategori"}</TableCell></TableRow>) : <TableRow><TableCell colSpan={3} className="py-8 text-center text-muted-foreground">Belum ada agenda kompetisi tersedia.</TableCell></TableRow>}</TableBody></Table></div>
+            </CardContent>
+          </Card>
+          <Card className="min-w-0 rounded-lg border-border/80"><CardContent className="p-4"><p className="text-xs font-semibold text-primary">Klasemen sementara</p><h2 className="mt-1 text-base font-bold">Grup unggulan</h2><div className="mt-3 rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Pilih kompetisi aktif untuk membuka klasemen.</div></CardContent></Card>
+        </div>
+      </section>
+
+      <section className="border-t border-border/80 bg-card py-8 sm:py-12">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between"><div><div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-primary"><Trophy className="size-3.5" /><span>KOMPETISI & TURNAMEN RESMI</span></div><h2 className="mt-1 text-lg font-black tracking-tight text-foreground sm:text-2xl">Jadwal & Agenda Turnamen Sulsel</h2></div><Link to="/kompetisi" className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline">Lihat Semua Laga <ArrowRight className="size-3" /></Link></div>
           <Carousel opts={{ loop: true, align: "start" }} setApi={setTournamentApi} className="w-full"><CarouselContent className="-ml-3">

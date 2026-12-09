@@ -78,6 +78,31 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+@utility os-card-hover {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px -10px oklch(0.2 0.05 250 / 0.15);
+    border-color: oklch(0.55 0.18 250 / 0.4);
+  }
+  &:active {
+    transform: scale(0.985);
+  }
+}
+
+@utility os-glass {
+  background-color: oklch(var(--card) / 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+@utility os-table-row {
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+  &:hover {
+    background-color: oklch(var(--muted) / 0.5);
+  }
+}
+
 :root {
   --radius: 0.875rem;
   --background: oklch(0.975 0.006 255);

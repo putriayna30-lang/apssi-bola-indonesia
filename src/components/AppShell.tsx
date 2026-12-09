@@ -9,7 +9,7 @@ import {
   Trophy,
   UserRound,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -36,6 +36,22 @@ export function AppShell({ children }: { children: ReactNode }) {
     },
     staleTime: 60_000,
   });
+
+  const [witaTime, setWitaTime] = useState("");
+
+  useEffect(() => {
+    const updateTime = () => {
+      setWitaTime(new Intl.DateTimeFormat("id-ID", {
+        timeZone: "Asia/Makassar",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(new Date()) + " WITA");
+    };
+    updateTime();
+    const timer = window.setInterval(updateTime, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const hasAdminAccess = userRoles.some((role: string) =>
     ["platform_super_admin", "pssi_provincial_admin", "pssi_regional_admin", "apssi_provincial_admin", "apssi_regional_admin"].includes(role)
@@ -90,9 +106,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : null}
           </nav>
 
-          <Link to="/profil" className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-sm transition hover:bg-muted">
-            <UserRound className="size-3.5 text-primary" /> <span>Akun Saya</span>
-          </Link>
+          <div className="flex items-center gap-2">
+            <div className="hidden items-center gap-1.5 rounded-full border border-border bg-muted/60 px-2.5 py-1.5 text-[10px] font-semibold text-muted-foreground xl:flex">
+              <span>Musim 2026/2027</span><span aria-hidden>·</span><span>UU PDP 27/2022 Aktif</span><span aria-hidden>·</span><span>{witaTime}</span>
+            </div>
+            <Link to="/profil" className="flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-sm transition hover:bg-muted">
+              <UserRound className="size-3.5 text-primary" /> <span>Akun Saya</span>
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -101,12 +122,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       </main>
 
       {!isAdminPortal ? (
-        <nav aria-label="Navigasi utama seluler" className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full border-t border-border/80 bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <nav aria-label="Navigasi utama seluler" className="fixed inset-x-3 bottom-3 z-40 mx-auto w-[calc(100%-1.5rem)] rounded-2xl border border-border/80 os-glass pb-[env(safe-area-inset-bottom)] shadow-lg md:hidden">
           <ul className="grid grid-cols-4">
             {mobileTabs.map(({ to, label, icon: Icon }) => (
               <li key={to}>
-                <Link to={to} className="flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground data-[status=active]:font-bold data-[status=active]:text-primary">
+                <Link to={to} className="group relative flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground data-[status=active]:font-bold data-[status=active]:text-primary">
                   <Icon className="size-5" aria-hidden /> {label}
+                  <span className="absolute bottom-1 size-1 rounded-full bg-primary opacity-0 group-data-[status=active]:opacity-100" />
                 </Link>
               </li>
             ))}

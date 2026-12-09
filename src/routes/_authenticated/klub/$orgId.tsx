@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Award, CalendarDays, FileDown, LoaderCircle, RefreshCw, ShieldAlert, Trophy, UserCheck, Users, UserX } from "lucide-react";
+import { ArrowLeft, Award, CalendarDays, FileDown, LoaderCircle, MoreHorizontal, RefreshCw, ShieldAlert, Trophy, UserCheck, Users, UserX } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { supabase } from "@/integrations/supabase/client";
 import { canApproveRegistration, canReleaseRegistration, validateJerseyNumber, validateRejectionReason, validateTeamName } from "@/lib/player-management";
 import { canApproveTransfer, canCancelTransfer, formatMovementBadge, validateTransferDates } from "@/lib/player-transfer";
@@ -829,16 +831,12 @@ function ClubOrganizationPortal() {
           <ArrowLeft className="size-4" aria-hidden /> Portal Klub
         </Link>
 
-        <div className="flex gap-2 border-b pb-3" role="tablist" aria-label="Modul organisasi klub">
-          <Button type="button" variant={portalTab === "roster" ? "default" : "outline"} role="tab" aria-selected={portalTab === "roster"} onClick={() => setPortalTab("roster")}>
-            Registrasi &amp; Skuad
-          </Button>
-          <Button type="button" variant={portalTab === "transfers" ? "default" : "outline"} role="tab" aria-selected={portalTab === "transfers"} onClick={() => setPortalTab("transfers")}>
-            Transfer &amp; Peminjaman
-          </Button>
-          <Button type="button" variant={portalTab === "competitions" ? "default" : "outline"} role="tab" aria-selected={portalTab === "competitions"} onClick={() => setPortalTab("competitions")}>
-            Turnamen &amp; Kompetisi
-          </Button>
+        <div className="grid grid-cols-3 rounded-lg bg-muted p-1" role="tablist" aria-label="Modul organisasi klub">
+          {([{"value":"roster","label":"Registrasi & Skuad"},{"value":"transfers","label":"Transfer & Peminjaman"},{"value":"competitions","label":"Turnamen"}] as const).map((tab) => (
+            <button key={tab.value} type="button" role="tab" aria-selected={portalTab === tab.value} onClick={() => setPortalTab(tab.value)} className={`min-h-11 rounded-md px-2 text-xs font-bold transition sm:text-sm ${portalTab === tab.value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         {portalTab === "roster" ? (
@@ -1236,22 +1234,37 @@ function ClubOrganizationPortal() {
             {teamRoster.isPending ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" /> Memuat skuad...</p> : (teamRoster.data ?? []).length === 0 ? (
               <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Skuad turnamen belum memiliki pemain.</div>
             ) : (
-              <ul className="space-y-2">
-                {(teamRoster.data ?? []).map((player) => (
-                  <li key={player.roster_id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3">
-                    <div className="min-w-0">
-                      <p className="font-semibold"><span className="mr-2 inline-flex size-7 items-center justify-center rounded bg-muted text-xs">{player.jersey_number}</span>{player.full_name}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{player.position} · {player.player_age} tahun · {player.football_id_code}</p>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        <Badge variant={player.roster_source === "loan" ? "outline" : "secondary"} className={player.roster_source === "loan" ? "border-orange-300 bg-orange-100 text-orange-900" : ""}>{player.roster_source === "loan" ? "Pinjaman Turnamen" : "Permanen"}</Badge>
-                        <Badge variant={player.screening_status === "verified" ? "default" : player.screening_status === "rejected" ? "destructive" : "outline"}>{formatRosterScreeningStatus(player.screening_status)}</Badge>
-                      </div>
-                      {player.screening_status === "rejected" && player.screening_notes ? <p className="mt-2 text-xs text-destructive">{player.screening_notes}</p> : null}
-                    </div>
-                    <Button type="button" size="sm" variant="destructive" disabled={player.screening_status === "verified" || removeRosterPlayer.isPending} onClick={() => removeRosterPlayer.mutate(player.roster_id)}>Hapus</Button>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <div className="hidden sm:block">
+                  <Table>
+                    <TableHeader className="sticky top-0 bg-card"><TableRow><TableHead className="w-16">Jersey</TableHead><TableHead>Pemain</TableHead><TableHead>Usia</TableHead><TableHead>Status Registrasi</TableHead><TableHead>Keabsahan Dokumen</TableHead><TableHead className="text-right">Aksi</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {(teamRoster.data ?? []).map((player) => (
+                        <TableRow key={player.roster_id} className="os-table-row cursor-pointer">
+                          <TableCell><span className="inline-flex size-9 items-center justify-center rounded-md bg-muted font-black tabular-nums">{player.jersey_number}</span></TableCell>
+                          <TableCell><Link to="/verifikasi" search={{ id: player.football_id_code }} className="font-bold text-foreground hover:text-primary hover:underline">{player.full_name}</Link><p className="text-xs text-muted-foreground">{player.position_name ?? player.position} · {player.football_id_code}</p></TableCell>
+                          <TableCell className="tabular-nums">{player.player_age} tahun</TableCell>
+                          <TableCell><Badge variant={player.roster_source === "loan" ? "outline" : "secondary"}>{player.roster_source === "loan" ? "Pinjaman" : "Permanen"}</Badge></TableCell>
+                          <TableCell><Badge variant={player.screening_status === "verified" ? "default" : player.screening_status === "rejected" ? "destructive" : "outline"}>{formatRosterScreeningStatus(player.screening_status)}</Badge></TableCell>
+                          <TableCell className="text-right">
+                            <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={`Aksi ${player.full_name}`}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem asChild><Link to="/verifikasi" search={{ id: player.football_id_code }}>Pratinjau Profil</Link></DropdownMenuItem><DropdownMenuItem className="text-destructive" disabled={player.screening_status === "verified" || removeRosterPlayer.isPending} onClick={() => removeRosterPlayer.mutate(player.roster_id)}>Hapus dari Skuad</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                <div className="space-y-2 sm:hidden">
+                  {(teamRoster.data ?? []).map((player) => (
+                    <article key={player.roster_id} className="os-card-hover flex min-h-20 items-center gap-3 rounded-lg border bg-card p-3">
+                      <div className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted font-black text-lg tabular-nums">{player.jersey_number}</div>
+                      <div className="min-w-0 flex-1"><p className="truncate font-bold">{player.full_name}</p><p className="mt-1 text-xs text-muted-foreground">{player.position_name ?? player.position} · {player.player_age} tahun</p><Badge variant={player.screening_status === "verified" ? "default" : "outline"} className="mt-2">{formatRosterScreeningStatus(player.screening_status)}</Badge></div>
+                      <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 shrink-0" aria-label={`Aksi ${player.full_name}`}><MoreHorizontal className="size-5" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem asChild><Link to="/verifikasi" search={{ id: player.football_id_code }}>Pratinjau Profil</Link></DropdownMenuItem><DropdownMenuItem className="text-destructive" disabled={player.screening_status === "verified" || removeRosterPlayer.isPending} onClick={() => removeRosterPlayer.mutate(player.roster_id)}>Hapus dari Skuad</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+                    </article>
+                  ))}
+                </div>
+              </>
             )}
           </div>
           <DialogFooter><Button type="button" variant="outline" onClick={() => setRosterDialogOpen(false)}>Tutup</Button></DialogFooter>
