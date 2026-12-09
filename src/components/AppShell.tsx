@@ -78,6 +78,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link to="/organisasi" className="flex items-center gap-2 rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:text-primary">
               <GraduationCap className="size-4" /> <span>Pelatih &amp; SSB</span>
             </Link>
+            {userRoles.some((role: string) => ["platform_super_admin", "pssi_provincial_admin", "pssi_regional_admin"].includes(role)) ? (
+              <Link to="/admin/wasit" className="flex items-center gap-2 rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:text-primary">
+                <Shield className="size-4" /> <span>Komite Wasit PSSI</span>
+              </Link>
+            ) : null}
             {hasAdminAccess ? (
               <Link to="/admin" className="flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 font-bold text-primary transition-colors hover:bg-primary/20 data-[status=active]:bg-primary data-[status=active]:text-primary-foreground">
                 <Shield className="size-4" /> <span>Command Center</span>

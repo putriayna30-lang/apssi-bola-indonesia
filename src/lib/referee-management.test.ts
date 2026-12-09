@@ -2,11 +2,23 @@ import { describe, expect, it } from "vitest";
 import {
   canReviewRefereeLicense,
   formatRefereeLicenseLabel,
+  formatRefereeRegistrationNumber,
+  REFEREE_LICENSE_OPTIONS,
   validateRefereeCertificateNumber,
   validateRefereeLicenseDates,
 } from "./referee-management";
 
 describe("referee management helpers", () => {
+  it("provides referee license select options", () => {
+    expect(REFEREE_LICENSE_OPTIONS).toHaveLength(4);
+    expect(REFEREE_LICENSE_OPTIONS.map((option) => option.value)).toEqual(["c3_regional", "c2_provincial", "c1_national", "fifa"]);
+  });
+
+  it("formats missing and existing referee registration numbers", () => {
+    expect(formatRefereeRegistrationNumber(null)).toBe("Belum Diterbitkan");
+    expect(formatRefereeRegistrationNumber("WST-PSSI-SS-2026-0001")).toBe("WST-PSSI-SS-2026-0001");
+  });
+
   it("formats referee license labels", () => {
     expect(formatRefereeLicenseLabel("c3_regional")).toBe("C3 Askab/Askot");
     expect(formatRefereeLicenseLabel("c2_provincial")).toBe("C2 Asprov");

@@ -25,6 +25,15 @@ import { calculateAge } from "@/lib/player-management";
 import { formatRegistrationStatus } from "@/lib/player-transfer";
 import { exportTransferRecommendationPdf } from "@/lib/transfer-pdf-export";
 import { DigitalCoachCard } from "@/components/card/DigitalCoachCard";
+import { DigitalRefereeCard } from "@/components/card/DigitalRefereeCard";
+import {
+  canReviewRefereeLicense,
+  REFEREE_LICENSE_OPTIONS,
+  validateRefereeCertificateNumber,
+  validateRefereeLicenseDates,
+  formatRefereeLicenseLabel as formatRefereeLicense,
+  type RefereeLicenseLevel,
+} from "@/lib/referee-management";
 import {
   COACH_SPECIALIZATIONS,
   type CoachLicenseLevel,
@@ -69,6 +78,14 @@ function Profile() {
   const [pilotOtpCode, setPilotOtpCode] = useState("");
   const [pdpOpen, setPdpOpen] = useState(false);
   const [coachCardOpen, setCoachCardOpen] = useState(false);
+  const [refereeCardOpen, setRefereeCardOpen] = useState(false);
+  const [refereeLicenseDialogOpen, setRefereeLicenseDialogOpen] = useState(false);
+  const [selectedRefereeRegencyId, setSelectedRefereeRegencyId] = useState("");
+  const [refereeLicenseLevel, setRefereeLicenseLevel] = useState<RefereeLicenseLevel>("c3_regional");
+  const [refereeCertificateNumber, setRefereeCertificateNumber] = useState("");
+  const [refereeIssuedDate, setRefereeIssuedDate] = useState("");
+  const [refereeExpiryDate, setRefereeExpiryDate] = useState("");
+  const [refereeCertificateFile, setRefereeCertificateFile] = useState<File | null>(null);
   useEffect(() => {
     if (otpCountdown <= 0) return;
     const timer = window.setInterval(() => {
@@ -169,6 +186,108 @@ function Profile() {
       if (error) throw error;
       return coach;
     },
+  });
+
+  const refereeProfile = useQuery({
+    queryKey: ["my-referee-profile", data.userId],
+    queryFn: async () => {
+      const { data: referee, error } = await rpcClient
+        .from("referees")
+        .select("id,registration_number,status,highest_license_level,total_matches_officiated,regency_id,created_at,regencies(id,name)")
+        .eq("user_id", data.userId)
+        .maybeSingle();
+      if (error) throw error;
+      return referee;
+    },
+  });
+
+  const refereeLicenses = useQuery({
+    queryKey: ["my-referee-licenses", refereeProfile.data?.id],
+    enabled: Boolean(refereeProfile.data?.id),
+    queryFn: async () => {
+      const { data: licenses, error } = await rpcClient
+        .from("referee_licenses")
+        .select("id,license_level,certificate_number,issued_date,expiry_date,verification_status,rejection_reason,certificate_file_path,reviewed_at")
+        .eq("referee_id", refereeProfile.data!.id)
+        .order("issued_date", { ascending: false });
+      if (error) throw error;
+      return licenses ?? [];
+    },
+  });
+
+  const refereeRegencies = useQuery({
+    queryKey: ["referee-registration-regencies"],
+    queryFn: async () => {
+      const { data: regencies, error } = await rpcClient
+        .from("regencies")
+        .select("id,name")
+        .eq("is_active", true)
+        .order("name", { ascending: true });
+      if (error) throw error;
+      return regencies ?? [];
+    },
+  });
+
+  const registerRefereeMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedRefereeRegencyId) throw new Error("Pilih kabupaten/kota wilayah tugas wasit.");
+      const { error } = await rpcClient.rpc("register_referee_profile", { _regency_id: selectedRefereeRegencyId });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Profil perangkat pertandingan wasit berhasil didaftarkan.");
+      void qc.invalidateQueries({ queryKey: ["my-referee-profile", data.userId] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Pendaftaran profil wasit gagal."),
+  });
+
+  const submitRefereeLicenseMutation = useMutation({
+    mutationFn: async () => {
+      if (!refereeProfile.data?.id) throw new Error("Daftarkan profil wasit terlebih dahulu.");
+      const certificateError = validateRefereeCertificateNumber(refereeCertificateNumber);
+      if (certificateError) throw new Error(certificateError);
+      const dateError = validateRefereeLicenseDates(refereeIssuedDate, refereeExpiryDate || null);
+      if (dateError) throw new Error(dateError);
+      if (!refereeCertificateFile) throw new Error("Berkas sertifikat lisensi wajib diunggah.");
+      if (refereeCertificateFile.size > 5 * 1024 * 1024) throw new Error("Berkas sertifikat maksimal 5 MB.");
+      if (!["image/jpeg", "image/png", "application/pdf"].includes(refereeCertificateFile.type)) {
+        throw new Error("Format sertifikat harus JPG, PNG, atau PDF.");
+      }
+      const extension = refereeCertificateFile.name.split(".").pop()?.toLowerCase() ?? "pdf";
+      const fileBuffer = await refereeCertificateFile.arrayBuffer();
+      const digest = await crypto.subtle.digest("SHA-256", fileBuffer);
+      const fileHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const filePath = `${data.userId}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage.from("referee-certificates").upload(filePath, refereeCertificateFile, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: refereeCertificateFile.type,
+      });
+      if (uploadError) throw new Error("Gagal mengunggah berkas sertifikat lisensi wasit.");
+      const { error } = await rpcClient.rpc("submit_referee_license", {
+        _license_level: refereeLicenseLevel,
+        _cert_number: refereeCertificateNumber.trim(),
+        _issued_date: refereeIssuedDate,
+        _expiry_date: refereeExpiryDate || null,
+        _file_path: filePath,
+        _file_hash: fileHash,
+      });
+      if (error) {
+        if ((error as any).code === "23505") throw new Error("Sertifikat ini sudah pernah didaftarkan dalam sistem.");
+        throw error;
+      }
+    },
+    onSuccess: () => {
+      toast.success("Pengajuan lisensi wasit berhasil dikirim.");
+      setRefereeLicenseDialogOpen(false);
+      setRefereeCertificateNumber("");
+      setRefereeIssuedDate("");
+      setRefereeExpiryDate("");
+      setRefereeCertificateFile(null);
+      void qc.invalidateQueries({ queryKey: ["my-referee-licenses", refereeProfile.data?.id] });
+      void qc.invalidateQueries({ queryKey: ["my-referee-profile", data.userId] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Pengajuan lisensi wasit gagal."),
   });
 
   const coachLicenses = useQuery({
@@ -610,6 +729,12 @@ function Profile() {
             Portal Panitia Turnamen <span aria-hidden className="text-primary">→</span>
           </Link>
         ) : null}
+        {canReviewRefereeLicense(data.roles) ? (
+          <Link to="/admin/wasit" className="mt-3 flex min-h-12 items-center justify-between rounded-xl border border-primary/25 bg-primary/5 px-4 text-sm font-semibold text-foreground">
+            <span className="flex items-center gap-2"><ShieldCheck className="size-4 text-primary" aria-hidden /> Komite Wasit PSSI</span>
+            <span aria-hidden className="text-primary">→</span>
+          </Link>
+        ) : null}
         {managedOrganizations.data?.length ? (
           <Link to="/klub" className="mt-3 flex min-h-12 items-center justify-between rounded-xl border border-primary/25 bg-primary/5 px-4 text-sm font-semibold text-foreground">
             Portal Klub <span aria-hidden className="text-primary">→</span>
@@ -746,6 +871,78 @@ function Profile() {
               </div>
               <Button type="button" className="h-12 w-full" disabled={coachProfileMutation.isPending} onClick={() => coachProfileMutation.mutate()}>
                 {coachProfileMutation.isPending ? "Mendaftarkan…" : "Daftarkan Profil Pelatih"}
+              </Button>
+            </div>
+          )}
+        </section>
+
+        <section className="mt-5 space-y-3" aria-label="Profil dan perangkat pertandingan wasit PSSI">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-bold"><ShieldCheck className="size-4 text-primary" aria-hidden /> Profil &amp; Perangkat Wasit PSSI</h2>
+            {refereeProfile.data ? (
+              <Badge variant="outline" className="text-[10px]">
+                {refereeProfile.data.status === "verified" ? "Terverifikasi" : refereeProfile.data.status === "rejected" ? "Ditolak" : refereeProfile.data.status === "pending" ? "Menunggu Verifikasi" : refereeProfile.data.status}
+              </Badge>
+            ) : null}
+          </div>
+
+          {refereeProfile.isPending ? (
+            <p className="text-sm text-muted-foreground">Memuat profil wasit...</p>
+          ) : refereeProfile.data ? (
+            <div className="space-y-3 rounded-lg border bg-card p-3">
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <p><span className="text-muted-foreground">Lisensi Tertinggi:</span> <strong>{formatRefereeLicense(refereeProfile.data.highest_license_level)}</strong></p>
+                <p><span className="text-muted-foreground">Wilayah Tugas:</span> <strong>{Array.isArray(refereeProfile.data.regencies) ? refereeProfile.data.regencies[0]?.name : (refereeProfile.data.regencies as any)?.name ?? "Belum dipilih"}</strong></p>
+                <p><span className="text-muted-foreground">Pertandingan:</span> <strong>{refereeProfile.data.total_matches_officiated} laga</strong></p>
+                <p><span className="text-muted-foreground">Nomor Registrasi:</span> <strong className="font-mono">{refereeProfile.data.registration_number ?? "Belum diterbitkan"}</strong></p>
+              </div>
+
+              {refereeProfile.data.status === "verified" ? (
+                <Button type="button" variant="outline" size="sm" className="h-9 w-full gap-1.5 border-primary/30 bg-primary/5" onClick={() => setRefereeCardOpen(true)}>
+                  <ShieldCheck className="size-4" aria-hidden /> Buka KTA Digital Wasit PSSI
+                </Button>
+              ) : null}
+
+              <Button type="button" variant="outline" size="sm" className="h-9 w-full gap-1.5" onClick={() => setRefereeLicenseDialogOpen(true)}>
+                <PlusCircle className="size-4" aria-hidden /> Ajukan Lisensi Wasit PSSI Baru
+              </Button>
+
+              {refereeLicenses.isPending ? (
+                <p className="text-xs text-muted-foreground">Memuat riwayat lisensi wasit...</p>
+              ) : refereeLicenses.data?.length ? (
+                <div className="space-y-2">
+                  {refereeLicenses.data.map((license) => (
+                    <div key={license.id} className="flex items-start justify-between gap-2 rounded-lg border p-3">
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-1.5 text-sm font-semibold"><ShieldCheck className="size-4 text-primary" aria-hidden />{formatRefereeLicense(license.license_level)}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">No. {license.certificate_number}</p>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">Terbit {new Date(`${license.issued_date}T00:00:00`).toLocaleDateString("id-ID")}{license.expiry_date ? ` · s/d ${new Date(`${license.expiry_date}T00:00:00`).toLocaleDateString("id-ID")}` : " · Tidak terbatas"}</p>
+                        {license.rejection_reason ? <p className="mt-1 text-xs text-destructive">Alasan: {license.rejection_reason}</p> : null}
+                      </div>
+                      <Badge variant={license.verification_status === "verified" ? "default" : license.verification_status === "rejected" ? "destructive" : "secondary"} className="shrink-0 text-[10px]">
+                        {license.verification_status === "verified" ? "Terverifikasi" : license.verification_status === "rejected" ? "Ditolak" : "Menunggu"}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">Belum ada lisensi wasit yang diajukan.</p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3 rounded-lg border bg-card p-3">
+              <p className="text-xs text-muted-foreground">Daftarkan profil perangkat pertandingan untuk mengajukan lisensi dan mendapatkan KTA Wasit PSSI.</p>
+              <div className="space-y-1.5">
+                <Label>Wilayah Kabupaten/Kota Tugas</Label>
+                <Select value={selectedRefereeRegencyId} onValueChange={setSelectedRefereeRegencyId}>
+                  <SelectTrigger className="h-12 w-full bg-background"><SelectValue placeholder="Pilih wilayah tugas" /></SelectTrigger>
+                  <SelectContent>
+                    {refereeRegencies.data?.map((regency) => <SelectItem key={regency.id} value={regency.id}>{regency.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button type="button" className="h-12 w-full" disabled={registerRefereeMutation.isPending} onClick={() => registerRefereeMutation.mutate()}>
+                {registerRefereeMutation.isPending ? "Mendaftarkan..." : "Daftarkan Profil Wasit"}
               </Button>
             </div>
           )}
@@ -915,6 +1112,27 @@ function Profile() {
       </div>
       </div>
 
+      <Dialog open={refereeCardOpen} onOpenChange={setRefereeCardOpen}>
+        <DialogContent className="max-w-md p-4">
+          <DialogHeader>
+            <DialogTitle>KTA Digital Wasit PSSI</DialogTitle>
+            <DialogDescription>Kartu Tanda Anggota Perangkat Pertandingan PSSI Sulawesi Selatan</DialogDescription>
+          </DialogHeader>
+          {refereeProfile.data ? (
+            <DigitalRefereeCard
+              fullName={data.profile?.full_name ?? "Nama Wasit"}
+              avatarUrl={data.profile?.avatar_url ?? null}
+              footballIdCode={data.footballId?.code ?? "-"}
+              registrationNumber={refereeProfile.data.registration_number}
+              highestLicense={refereeProfile.data.highest_license_level}
+              regencyName={Array.isArray(refereeProfile.data.regencies) ? refereeProfile.data.regencies[0]?.name : (refereeProfile.data.regencies as any)?.name}
+              totalMatchesOfficiated={refereeProfile.data.total_matches_officiated}
+              verifiedAt={refereeLicenses.data?.find((license) => license.verification_status === "verified")?.reviewed_at ?? null}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={coachCardOpen} onOpenChange={setCoachCardOpen}>
         <DialogContent className="max-w-md p-4">
           <DialogHeader>
@@ -932,6 +1150,34 @@ function Profile() {
               verifiedAt={coachProfile.data.verified_at}
             />
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={refereeLicenseDialogOpen} onOpenChange={setRefereeLicenseDialogOpen}>
+        <DialogContent className="max-h-[92dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Ajukan Lisensi Wasit PSSI</DialogTitle>
+            <DialogDescription>Unggah sertifikat lisensi berjenjang untuk ditinjau Komite Wasit PSSI.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Tingkat Lisensi</Label>
+              <Select value={refereeLicenseLevel} onValueChange={(value) => setRefereeLicenseLevel(value as RefereeLicenseLevel)}>
+                <SelectTrigger className="h-12"><SelectValue /></SelectTrigger>
+                <SelectContent>{REFEREE_LICENSE_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}><span className="font-semibold">{option.label}</span><span className="ml-2 text-xs text-muted-foreground">{option.desc}</span></SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5"><Label htmlFor="referee-certificate-number">Nomor Sertifikat</Label><Input id="referee-certificate-number" value={refereeCertificateNumber} onChange={(event) => setRefereeCertificateNumber(event.target.value)} className="h-12" /></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5"><Label htmlFor="referee-issued-date">Tanggal Terbit</Label><Input id="referee-issued-date" type="date" value={refereeIssuedDate} onChange={(event) => setRefereeIssuedDate(event.target.value)} className="h-12" /></div>
+              <div className="space-y-1.5"><Label htmlFor="referee-expiry-date">Tanggal Kedaluwarsa</Label><Input id="referee-expiry-date" type="date" value={refereeExpiryDate} onChange={(event) => setRefereeExpiryDate(event.target.value)} className="h-12" /></div>
+            </div>
+            <div className="space-y-1.5"><Label htmlFor="referee-certificate-file">Berkas Sertifikat (PDF/JPG/PNG, maks. 5 MB)</Label><Input id="referee-certificate-file" type="file" accept="image/jpeg,image/png,application/pdf" onChange={(event) => setRefereeCertificateFile(event.target.files?.[0] ?? null)} /></div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setRefereeLicenseDialogOpen(false)}>Batal</Button>
+            <Button type="button" disabled={submitRefereeLicenseMutation.isPending} onClick={() => submitRefereeLicenseMutation.mutate()}>{submitRefereeLicenseMutation.isPending ? "Mengunggah..." : "Ajukan Lisensi"}</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

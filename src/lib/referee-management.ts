@@ -1,6 +1,13 @@
 export type RefereeLicenseLevel = "c3_regional" | "c2_provincial" | "c1_national" | "fifa";
 export type RefereeStatus = "draft" | "pending" | "verified" | "suspended" | "rejected";
 
+export const REFEREE_LICENSE_OPTIONS: { value: RefereeLicenseLevel; label: string; desc: string }[] = [
+  { value: "c3_regional", label: "C3 Askab/Askot", desc: "Lisensi dasar tingkat Kabupaten/Kota" },
+  { value: "c2_provincial", label: "C2 Asprov", desc: "Lisensi tingkat Provinsi / Liga Grassroots" },
+  { value: "c1_national", label: "C1 Nasional PSSI", desc: "Lisensi tingkat Nasional" },
+  { value: "fifa", label: "FIFA Official", desc: "Lisensi Perangkat Laga Internasional" },
+];
+
 export const REFEREE_LICENSE_LABELS: Record<RefereeLicenseLevel, string> = {
   c3_regional: "C3 Askab/Askot",
   c2_provincial: "C2 Asprov",
@@ -11,6 +18,10 @@ export const REFEREE_LICENSE_LABELS: Record<RefereeLicenseLevel, string> = {
 export function formatRefereeLicenseLabel(level?: string | null): string {
   if (!level) return "Belum memiliki lisensi";
   return REFEREE_LICENSE_LABELS[level as RefereeLicenseLevel] ?? level;
+}
+
+export function formatRefereeRegistrationNumber(regNum?: string | null): string {
+  return regNum?.trim() || "Belum Diterbitkan";
 }
 
 export function validateRefereeCertificateNumber(certNum: string): string | null {
