@@ -37,6 +37,27 @@ export function canCancelTransfer(status: string): boolean {
   return status === "pending_origin";
 }
 
+export function formatTransferStatusBadge(status: string): RegistrationStatusBadge {
+  const labels: Record<string, string> = {
+    submitted: "Diajukan",
+    guardian_approved: "Disetujui Wali",
+    origin_approved: "Disetujui Klub Asal",
+    rejected: "Ditolak",
+    cancelled: "Dibatalkan",
+    concluded: "Selesai",
+  };
+  if (status === "submitted") return { label: labels[status]!, variant: "outline" };
+  if (status === "guardian_approved" || status === "origin_approved" || status === "concluded") return { label: labels[status]!, variant: "default" };
+  if (status === "rejected") return { label: labels[status]!, variant: "destructive" };
+  return { label: labels[status] ?? status, variant: "outline" };
+}
+
+export function formatTransferTypeBadge(type: string): MovementBadge {
+  if (type === "loan") return { label: "Peminjaman", variant: "secondary" };
+  if (type === "permanent") return { label: "Permanen", variant: "default" };
+  return { label: "Perpindahan", variant: "outline" };
+}
+
 export function formatMovementBadge(type: string): MovementBadge {
   if (type === "permanent") return { label: "Transfer Permanen", variant: "default" };
   if (type === "loan") return { label: "Pinjaman", variant: "secondary" };

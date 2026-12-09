@@ -5,9 +5,9 @@ export type CompetitionStatus = "draft" | "registration_open" | "ongoing" | "com
 export type CompetitionTeamStatus = "pending" | "approved" | "rejected" | "withdrawn";
 
 export const COMPETITION_FORMAT_LABELS: Record<CompetitionFormat, string> = {
-  group_and_knockout: "Fase Grup & Gugur",
-  full_league: "Kompetisi Penuh (Liga)",
-  knockout: "Sistem Gugur Murni",
+  group_and_knockout: "Grup & Gugur",
+  full_league: "Liga Penuh",
+  knockout: "Sistem Gugur",
 };
 
 export const COMPETITION_STATUS_LABELS: Record<CompetitionStatus, string> = {
@@ -24,6 +24,13 @@ export const COMPETITION_TEAM_STATUS_LABELS: Record<CompetitionTeamStatus, strin
   rejected: "Berkas Ditolak",
   withdrawn: "Mundur",
 };
+
+export function formatScreeningStatus(status?: string | null): { label: string; variant: "outline" | "default" | "destructive" } {
+  if (status === "pending") return { label: "Menunggu", variant: "outline" };
+  if (status === "verified") return { label: "Lolos", variant: "default" };
+  if (status === "rejected") return { label: "Ditolak", variant: "destructive" };
+  return { label: status ?? "Status Belum Ada", variant: "outline" };
+}
 
 export function formatCompetitionFormat(format?: string | null): string {
   if (!format) return "Format Belum Ditentukan";

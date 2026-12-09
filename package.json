@@ -11,7 +11,11 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:smoke": "vitest run tests/smoke/",
+    "test:b2b": "vitest run tests/b2b/",
+    "test:e2e": "py tests/e2e/run_e2e.py",
+    "test:all": "vitest run && vitest run tests/smoke/ && vitest run tests/b2b/"
   },
   "overrides": {
     "rolldown": "1.2.1",

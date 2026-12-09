@@ -3,7 +3,7 @@ import { buildMatchDspPrintPayload, calculateMatchPoints, formatCompetitionForma
 
 describe("competition-management helper unit tests", () => {
   it("formats labels correctly", () => {
-    expect(formatCompetitionFormat("group_and_knockout")).toBe("Fase Grup & Gugur");
+    expect(formatCompetitionFormat("group_and_knockout")).toBe("Grup & Gugur");
     expect(formatCompetitionStatus("registration_open")).toBe("Pendaftaran Dibuka");
     expect(formatCompetitionTeamStatus("approved")).toBe("Diterima / Lolos Screening");
   });
