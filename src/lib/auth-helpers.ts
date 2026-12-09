@@ -58,12 +58,24 @@ export function determinePostLoginRoute(params: PostLoginRoutingParams): string 
 
   const adminRoles = [
     "platform_super_admin",
+    "platform_security_admin",
+    "auditor_readonly",
     "pssi_provincial_admin",
     "pssi_regional_admin",
     "apssi_provincial_admin",
     "apssi_regional_admin",
   ];
   if (roles.some((role) => adminRoles.includes(role))) return "/admin";
+
+  if (
+    roles.includes("eo_manager") ||
+    memberships?.some(
+      (membership) =>
+        membership.status === "active" && membership.organizations?.kind === "eo",
+    )
+  ) {
+    return "/admin/kompetisi";
+  }
 
   if (
     roles.includes("club_manager") ||
@@ -75,7 +87,7 @@ export function determinePostLoginRoute(params: PostLoginRoutingParams): string 
     return "/klub";
   }
 
-  if (roles.includes("referee")) return "/kompetisi";
+  if (roles.includes("referee")) return "/profil";
   if (roles.includes("coach") || roles.includes("parent")) return "/profil";
 
   return "/football-id";

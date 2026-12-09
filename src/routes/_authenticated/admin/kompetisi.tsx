@@ -87,7 +87,7 @@ function TournamentOrganizerPortal() {
   const [compStart, setCompStart] = useState("");
   const [compEnd, setCompEnd] = useState("");
 
-  const isAdmin = data.roles.some((role: string) => ["platform_super_admin", "pssi_provincial_admin", "apssi_provincial_admin", "apssi_regional_admin"].includes(role));
+  const isAdmin = data.roles.some((role: string) => ["platform_super_admin", "pssi_provincial_admin", "pssi_regional_admin", "apssi_provincial_admin", "apssi_regional_admin"].includes(role));
   const organizerMemberships = data.memberships.filter((membership: any) =>
     membership.status === "active" &&
     ["pssi", "apssi", "eo"].includes(String(membership.organizations?.kind ?? "").toLowerCase())

@@ -1,6 +1,7 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import {
   ArrowLeft,
+  Award,
   Building2,
   GraduationCap,
   IdCard,
@@ -22,7 +23,6 @@ const mobileTabs = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useLocation().pathname;
-  const isAdminPortal = pathname.startsWith("/admin");
   const isPublicLanding = pathname === "/";
   const isAuthPage = pathname === "/auth";
 
@@ -53,9 +53,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.clearInterval(timer);
   }, []);
 
-  const hasAdminAccess = userRoles.some((role: string) =>
-    ["platform_super_admin", "pssi_provincial_admin", "pssi_regional_admin", "apssi_provincial_admin", "apssi_regional_admin"].includes(role)
-  );
+  const adminRoles = ["platform_super_admin", "platform_security_admin", "auditor_readonly", "pssi_provincial_admin", "pssi_regional_admin", "apssi_provincial_admin", "apssi_regional_admin"];
+  const pssiRoles = ["platform_super_admin", "pssi_provincial_admin", "pssi_regional_admin"];
+  const apssiRoles = ["platform_super_admin", "apssi_provincial_admin", "apssi_regional_admin"];
+  const tournamentRoles = ["platform_super_admin", "platform_security_admin", "pssi_provincial_admin", "pssi_regional_admin", "apssi_provincial_admin", "apssi_regional_admin", "eo_manager"];
+
+  const hasAdminAccess = userRoles.some((role: string) => adminRoles.includes(role));
+  const hasPssiRole = userRoles.some((role: string) => pssiRoles.includes(role));
+  const hasApssiRole = userRoles.some((role: string) => apssiRoles.includes(role));
+  const hasTournamentAccess = userRoles.some((role: string) => tournamentRoles.includes(role));
+  const hasClubManagerRole = userRoles.includes("club_manager");
+  const hasExpandedMobileDock = hasAdminAccess || hasTournamentAccess || hasClubManagerRole;
+  const mobileManageTarget = (hasAdminAccess ? "/admin" : hasTournamentAccess ? "/admin/kompetisi" : "/klub") as "/admin" | "/admin/kompetisi" | "/klub";
 
   if (isPublicLanding || isAuthPage) {
     return (
@@ -94,9 +103,19 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link to="/organisasi" className="flex items-center gap-2 rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:text-primary">
               <GraduationCap className="size-4" /> <span>Pelatih &amp; SSB</span>
             </Link>
-            {userRoles.some((role: string) => ["platform_super_admin", "pssi_provincial_admin", "pssi_regional_admin"].includes(role)) ? (
+            {hasPssiRole ? (
               <Link to="/admin/wasit" className="flex items-center gap-2 rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:text-primary">
                 <Shield className="size-4" /> <span>Komite Wasit PSSI</span>
+              </Link>
+            ) : null}
+            {hasApssiRole ? (
+              <Link to="/admin/pelatih" className="flex items-center gap-2 rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:text-primary">
+                <Award className="size-4" /> <span>Lisensi Pelatih APSSI</span>
+              </Link>
+            ) : null}
+            {hasTournamentAccess ? (
+              <Link to="/admin/kompetisi" className="flex items-center gap-2 rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:text-primary">
+                <Trophy className="size-4" /> <span>Panitia Turnamen</span>
               </Link>
             ) : null}
             {hasAdminAccess ? (
@@ -121,9 +140,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="w-full pb-20 md:pb-6">{children}</div>
       </main>
 
-      {!isAdminPortal ? (
-        <nav aria-label="Navigasi utama seluler" className="fixed inset-x-3 bottom-3 z-40 mx-auto w-[calc(100%-1.5rem)] rounded-2xl border border-border/80 os-glass pb-[env(safe-area-inset-bottom)] shadow-lg md:hidden">
-          <ul className="grid grid-cols-4">
+      <nav aria-label="Navigasi utama seluler" className="fixed inset-x-3 bottom-3 z-40 mx-auto w-[calc(100%-1.5rem)] rounded-2xl border border-border/80 os-glass pb-[env(safe-area-inset-bottom)] shadow-lg md:hidden">
+          <ul className={hasExpandedMobileDock ? "grid grid-cols-5" : "grid grid-cols-4"}>
             {mobileTabs.map(({ to, label, icon: Icon }) => (
               <li key={to}>
                 <Link to={to} className="group relative flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground data-[status=active]:font-bold data-[status=active]:text-primary">
@@ -132,9 +150,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </Link>
               </li>
             ))}
+            {hasExpandedMobileDock ? (
+              <li>
+                <Link to={mobileManageTarget} className="group relative flex min-h-14 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground data-[status=active]:font-bold data-[status=active]:text-primary">
+                  <Shield className="size-5" aria-hidden /> Kelola
+                  <span className="absolute bottom-1 size-1 rounded-full bg-primary opacity-0 group-data-[status=active]:opacity-100" />
+                </Link>
+              </li>
+            ) : null}
           </ul>
         </nav>
-      ) : null}
     </div>
   );
 }

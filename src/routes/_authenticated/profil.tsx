@@ -832,9 +832,11 @@ function Profile() {
         <Link to="/verifikasi-identitas" className="flex min-h-12 items-center justify-between rounded-xl border bg-card px-4 text-sm font-semibold text-foreground">
           Verifikasi identitas <span aria-hidden className="text-accent">→</span>
         </Link>
-        {data.roles.includes("platform_super_admin") ? (
+        {data.roles.some((role: string) =>
+          ["platform_super_admin", "pssi_provincial_admin", "apssi_provincial_admin", "pssi_regional_admin", "apssi_regional_admin"].includes(role)
+        ) ? (
           <Link to="/admin" className="mt-3 flex min-h-12 items-center justify-between rounded-xl border border-primary/25 bg-primary/5 px-4 text-sm font-semibold text-foreground">
-            <span className="flex items-center gap-2"><ShieldCheck className="size-4 text-primary" aria-hidden />Dashboard Utama Super Admin</span>
+            <span className="flex items-center gap-2"><ShieldCheck className="size-4 text-primary" aria-hidden />{data.roles.some((role: string) => role.endsWith("_regional_admin")) ? "Portal Cabang Kabupaten / Kota" : "Dashboard Pusat Komando (Command Center)"}</span>
             <span aria-hidden className="text-primary">→</span>
           </Link>
         ) : null}

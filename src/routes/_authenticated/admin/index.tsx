@@ -285,8 +285,17 @@ function RegionalBranchPortal({ data, isPending, error }: { data: RegionalBranch
           <h2 className="text-sm font-bold">Akses Cepat</h2>
           <div className="grid gap-2 sm:grid-cols-3">
             <Link to="/admin/verifikasi" className="rounded-md border bg-card p-4 transition hover:border-primary/50"><FileCheck2 className="size-5 text-primary" /><p className="mt-3 text-sm font-bold">Verifikasi Berkas Wilayah</p></Link>
-            <Link to="/organisasi" className="rounded-md border bg-card p-4 transition hover:border-primary/50"><Building2 className="size-5 text-primary" /><p className="mt-3 text-sm font-bold">Daftar Tim &amp; Klub</p></Link>
-            <Link to="/admin/wasit" className="rounded-md border bg-card p-4 transition hover:border-primary/50"><ShieldCheck className="size-5 text-primary" /><p className="mt-3 text-sm font-bold">Perangkat Wasit</p></Link>
+            {branch.organization_kind === "pssi" ? (
+              <>
+                <Link to="/admin/wasit" className="rounded-md border bg-card p-4 transition hover:border-primary/50"><ShieldCheck className="size-5 text-primary" /><p className="mt-3 text-sm font-bold">Perangkat Wasit PSSI</p></Link>
+                <Link to="/admin/kompetisi" className="rounded-md border bg-card p-4 transition hover:border-primary/50"><Trophy className="size-5 text-primary" /><p className="mt-3 text-sm font-bold">Penyelenggaraan Turnamen</p></Link>
+              </>
+            ) : (
+              <>
+                <Link to="/admin/pelatih" className="rounded-md border bg-card p-4 transition hover:border-primary/50"><Award className="size-5 text-primary" /><p className="mt-3 text-sm font-bold">Lisensi Pelatih APSSI</p></Link>
+                <Link to="/organisasi" className="rounded-md border bg-card p-4 transition hover:border-primary/50"><Building2 className="size-5 text-primary" /><p className="mt-3 text-sm font-bold">Direktori SSB &amp; Pelatih Binaan</p></Link>
+              </>
+            )}
           </div>
         </section>
       </div>

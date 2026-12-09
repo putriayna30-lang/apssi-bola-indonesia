@@ -52,6 +52,8 @@ describe("auth-helpers unit test suite", () => {
   it("routes administrators to /admin", () => {
     for (const role of [
       "platform_super_admin",
+      "platform_security_admin",
+      "auditor_readonly",
       "pssi_provincial_admin",
       "pssi_regional_admin",
       "apssi_provincial_admin",
@@ -71,8 +73,16 @@ describe("auth-helpers unit test suite", () => {
     ).toBe("/klub");
   });
 
-  it("routes referees to /kompetisi", () => {
-    expect(determinePostLoginRoute({ roles: ["referee"] })).toBe("/kompetisi");
+  it("routes tournament EO managers to /admin/kompetisi", () => {
+    expect(determinePostLoginRoute({ roles: ["eo_manager"] })).toBe("/admin/kompetisi");
+    expect(determinePostLoginRoute({
+      roles: ["player"],
+      memberships: [{ status: "active", organizations: { kind: "eo" } }],
+    })).toBe("/admin/kompetisi");
+  });
+
+  it("routes referees to /profil", () => {
+    expect(determinePostLoginRoute({ roles: ["referee"] })).toBe("/profil");
   });
 
   it("routes coaches and parents to /profil", () => {
