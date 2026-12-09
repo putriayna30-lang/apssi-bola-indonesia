@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { LockKeyhole, LogOut, ShieldCheck, ArrowRightLeft, Download, Award, Briefcase, GraduationCap, PlusCircle, CalendarPlus } from "lucide-react";
+import { LockKeyhole, LogOut, ShieldCheck, ArrowRightLeft, Download, Award, Briefcase, GraduationCap, PlusCircle, CalendarPlus, ShieldAlert } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/AppShell";
@@ -15,6 +15,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { myIdentityQuery } from "@/lib/me";
 import { REGENCIES } from "@/lib/labels";
 import { isReviewAdmin } from "@/lib/admin-review";
@@ -27,6 +29,17 @@ import { exportTransferRecommendationPdf } from "@/lib/transfer-pdf-export";
 import { DigitalCoachCard } from "@/components/card/DigitalCoachCard";
 import { DigitalRefereeCard } from "@/components/card/DigitalRefereeCard";
 import { MatchBapDialog } from "@/components/competition/MatchBapDialog";
+import {
+  formatConsentType,
+  SAFEGUARDING_CATEGORIES,
+  SAFEGUARDING_STATUS_LABELS,
+  SAFEGUARDING_URGENCIES,
+  validateRevocationReason,
+  validateSafeguardingInput,
+  type ReportedPersonRole,
+  type SafeguardingCategory,
+  type SafeguardingUrgency,
+} from "@/lib/safeguarding-pdp";
 import {
   canReviewRefereeLicense,
   REFEREE_LICENSE_OPTIONS,
@@ -81,6 +94,20 @@ function Profile() {
   const [coachCardOpen, setCoachCardOpen] = useState(false);
   const [refereeCardOpen, setRefereeCardOpen] = useState(false);
   const [selectedBapMatchId, setSelectedBapMatchId] = useState<string | null>(null);
+  const [selectedConsentForRevoke, setSelectedConsentForRevoke] = useState<{ id: string; consent_type: string } | null>(null);
+  const [revocationReason, setRevocationReason] = useState("");
+  const [safeguardingOpen, setSafeguardingOpen] = useState(false);
+  const [reportSuccessNumber, setReportSuccessNumber] = useState<string | null>(null);
+  const [reportAnonymous, setReportAnonymous] = useState(false);
+  const [reportContactInfo, setReportContactInfo] = useState("");
+  const [incidentCategory, setIncidentCategory] = useState<SafeguardingCategory>("other");
+  const [incidentDate, setIncidentDate] = useState("");
+  const [incidentLocation, setIncidentLocation] = useState("");
+  const [reportedPersonName, setReportedPersonName] = useState("");
+  const [reportedPersonRole, setReportedPersonRole] = useState<ReportedPersonRole>("coach");
+  const [victimApproxAge, setVictimApproxAge] = useState("");
+  const [incidentDescription, setIncidentDescription] = useState("");
+  const [reportUrgency, setReportUrgency] = useState<SafeguardingUrgency>("medium");
   const [refereeLicenseDialogOpen, setRefereeLicenseDialogOpen] = useState(false);
   const [selectedRefereeRegencyId, setSelectedRefereeRegencyId] = useState("");
   const [refereeLicenseLevel, setRefereeLicenseLevel] = useState<RefereeLicenseLevel>("c3_regional");
@@ -553,6 +580,92 @@ function Profile() {
     },
   });
 
+  const safeguardingReports = useQuery({
+    queryKey: ["my-safeguarding-reports", data.userId],
+    queryFn: async () => {
+      const { data: rows, error } = await rpcClient.rpc("get_my_safeguarding_reports");
+      if (error) throw error;
+      return (rows ?? []) as Array<{
+        id: string;
+        report_number: string;
+        incident_category: string;
+        incident_date: string | null;
+        reported_person_name: string;
+        reported_person_role: string;
+        urgency: string;
+        status: string;
+        created_at: string;
+        resolution_notes: string | null;
+      }>;
+    },
+  });
+
+  const revokeConsentMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedConsentForRevoke) throw new Error("Pilih persetujuan yang akan dicabut.");
+      const validation = validateRevocationReason(revocationReason);
+      if (!validation.valid) throw new Error(validation.error);
+      const { error } = await rpcClient.rpc("revoke_consent", {
+        _consent_id: selectedConsentForRevoke.id,
+        _reason: revocationReason.trim(),
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Persetujuan berhasil dicabut. Pemrosesan terkait akan dihentikan sesuai ketentuan yang berlaku.");
+      setSelectedConsentForRevoke(null);
+      setRevocationReason("");
+      void qc.invalidateQueries({ queryKey: ["my-consents", data.userId] });
+      void qc.invalidateQueries({ queryKey: myIdentityQuery.queryKey });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Pencabutan persetujuan gagal."),
+  });
+
+  const submitSafeguardingMutation = useMutation({
+    mutationFn: async () => {
+      const age = victimApproxAge.trim() ? Number(victimApproxAge) : null;
+      const validation = validateSafeguardingInput({
+        reported_person_name: reportedPersonName,
+        description: incidentDescription,
+        incident_category: incidentCategory,
+        urgency: reportUrgency,
+        victim_approx_age: age,
+      });
+      if (!validation.valid) throw new Error(validation.error);
+      const { data: result, error } = await rpcClient.rpc("submit_safeguarding_report", {
+        _is_anonymous: reportAnonymous,
+        _reporter_contact_info: reportContactInfo.trim() || null,
+        _incident_category: incidentCategory,
+        _incident_date: incidentDate || null,
+        _incident_location: incidentLocation.trim() || null,
+        _reported_person_name: reportedPersonName.trim(),
+        _reported_person_role: reportedPersonRole,
+        _organization_id: null,
+        _victim_approx_age: age,
+        _description: incidentDescription.trim(),
+        _urgency: reportUrgency,
+      });
+      if (error) throw error;
+      return result as { report_number?: string } | null;
+    },
+    onSuccess: (result) => {
+      setSafeguardingOpen(false);
+      setReportSuccessNumber(result?.report_number ?? "Nomor laporan belum tersedia");
+      setReportContactInfo("");
+      setIncidentCategory("other");
+      setIncidentDate("");
+      setIncidentLocation("");
+      setReportedPersonName("");
+      setReportedPersonRole("coach");
+      setVictimApproxAge("");
+      setIncidentDescription("");
+      setReportUrgency("medium");
+      setReportAnonymous(false);
+      void qc.invalidateQueries({ queryKey: ["my-safeguarding-reports", data.userId] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Laporan safeguarding gagal dikirim."),
+  });
+
   const requestOtp = useMutation({
     mutationFn: async () => {
       const normalized = normalizeIndonesianPhone(phone);
@@ -766,15 +879,56 @@ function Profile() {
             <div key={consent.id} className="rounded-lg border bg-card p-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-sm font-semibold">{consent.consent_type === "data_processing" ? "Persetujuan Pemrosesan Identitas & Dokumen" : consent.consent_type}</p>
+                  <p className="text-sm font-semibold">{formatConsentType(consent.consent_type)}</p>
                   <p className="mt-1 text-xs text-muted-foreground">Versi {consent.terms_version} · {new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(new Date(consent.granted_at))}</p>
                 </div>
                 <span className={`rounded-sm px-2 py-1 text-xs font-semibold ${consent.status === "granted" ? "bg-emerald-100 text-emerald-800" : "bg-muted text-muted-foreground"}`}>
                   {consent.status === "granted" ? "Aktif" : consent.status}
                 </span>
               </div>
+              {consent.status === "granted" ? (
+                <Button type="button" variant="ghost" size="sm" className="mt-2 text-xs font-semibold text-destructive hover:bg-destructive/10" onClick={() => setSelectedConsentForRevoke({ id: consent.id, consent_type: consent.consent_type })}>
+                  Cabut Persetujuan
+                </Button>
+              ) : null}
             </div>
           ))}
+        </section>
+
+        <section className="mt-6 space-y-3" aria-label="Kanal safeguarding">
+          <Card className="border-destructive/30">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base"><ShieldAlert className="size-5 text-destructive" />Kanal Rahasia Safeguarding Atlet Anak</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">Laporkan insiden pelanggaran atau pelecehan anak secara aman dan tertutup. Laporan ditinjau oleh petugas berwenang.</p>
+              <Button type="button" className="w-full sm:w-auto" onClick={() => setSafeguardingOpen(true)}>Buat Laporan Safeguarding</Button>
+            </CardContent>
+          </Card>
+
+          <div className="space-y-2" aria-label="Daftar tiket aduan saya">
+            <h2 className="text-sm font-bold">Daftar Tiket Aduan Saya</h2>
+            {safeguardingReports.isPending ? (
+              <p className="text-sm text-muted-foreground">Memuat tiket aduan...</p>
+            ) : safeguardingReports.isError ? (
+              <p className="text-sm text-destructive">Daftar tiket belum dapat dimuat.</p>
+            ) : safeguardingReports.data.length === 0 ? (
+              <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Belum ada tiket laporan non-anonim. Simpan nomor tiket untuk laporan anonim.</p>
+            ) : safeguardingReports.data.map((report) => (
+              <article key={report.id} className="rounded-lg border bg-card p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-xs font-semibold">{report.report_number}</p>
+                    <p className="mt-1 text-sm font-semibold">{SAFEGUARDING_CATEGORIES[report.incident_category as SafeguardingCategory] ?? report.incident_category}</p>
+                  </div>
+                  <Badge variant="outline">{SAFEGUARDING_STATUS_LABELS[report.status] ?? report.status}</Badge>
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">Terlapor: {report.reported_person_name} · {report.incident_date ? new Date(`${report.incident_date}T00:00:00`).toLocaleDateString("id-ID") : "Tanggal tidak dicantumkan"}</p>
+                <p className="mt-1 text-xs text-muted-foreground">Urgensi: <span className={SAFEGUARDING_URGENCIES[report.urgency as SafeguardingUrgency]?.colorClass}>{SAFEGUARDING_URGENCIES[report.urgency as SafeguardingUrgency]?.label ?? report.urgency}</span></p>
+                {report.resolution_notes ? <p className="mt-2 rounded-md bg-muted/50 p-2 text-sm">Catatan tindak lanjut: {report.resolution_notes}</p> : null}
+              </article>
+            ))}
+          </div>
         </section>
         {playerProfile.data ? (
           <section className="mt-5 space-y-2" aria-label="Data atlet">
@@ -1310,6 +1464,120 @@ function Profile() {
               })}
             </ol>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(selectedConsentForRevoke)}
+        onOpenChange={(open) => { if (!open) { setSelectedConsentForRevoke(null); setRevocationReason(""); } }}
+      >
+        <DialogContent className="max-h-[92dvh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Cabut Persetujuan</DialogTitle>
+            <DialogDescription>{selectedConsentForRevoke ? formatConsentType(selectedConsentForRevoke.consent_type) : ""}</DialogDescription>
+          </DialogHeader>
+          <Alert variant="destructive">
+            <AlertTitle>Dampak penarikan persetujuan</AlertTitle>
+            <AlertDescription>
+              Penarikan persetujuan dicatat sesuai UU No. 27 Tahun 2022 Pasal 40. {selectedConsentForRevoke?.consent_type === "data_processing" ? "Football ID aktif yang terkait akan ditangguhkan dan pemrosesan identitas berdasarkan persetujuan ini dihentikan." : "Pemrosesan yang bergantung pada persetujuan ini akan dihentikan sesuai ketentuan yang berlaku."}
+            </AlertDescription>
+          </Alert>
+          <div className="space-y-2">
+            <Label htmlFor="consent-revocation-reason">Alasan pencabutan (minimal 8 karakter)</Label>
+            <Textarea id="consent-revocation-reason" value={revocationReason} onChange={(event) => setRevocationReason(event.target.value)} maxLength={1000} />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setSelectedConsentForRevoke(null)}>Batal</Button>
+            <Button type="button" variant="destructive" disabled={revokeConsentMutation.isPending} onClick={() => revokeConsentMutation.mutate()}>
+              {revokeConsentMutation.isPending ? "Mencabut..." : "Konfirmasi Pencabutan"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={safeguardingOpen} onOpenChange={setSafeguardingOpen}>
+        <DialogContent className="max-h-[92dvh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Kanal Rahasia Safeguarding</DialogTitle>
+            <DialogDescription>Berikan informasi yang diperlukan untuk menindaklanjuti laporan. Hindari memasukkan data pribadi yang tidak relevan.</DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); submitSafeguardingMutation.mutate(); }}>
+            <div className="flex items-start gap-3 rounded-lg border p-3">
+              <Checkbox id="report-anonymous" checked={reportAnonymous} onCheckedChange={(checked) => setReportAnonymous(checked === true)} />
+              <div className="space-y-1">
+                <Label htmlFor="report-anonymous" className="cursor-pointer text-sm font-semibold">Laporkan Secara Anonim (Identitas akun Anda tidak akan dicatat)</Label>
+                <p className="text-xs text-muted-foreground">Dalam mode anonim, akun tidak ditautkan pada laporan dan tiket tidak tampil di daftar profil. Simpan nomor laporan setelah dikirim. Informasi kontak yang Anda berikan tetap dapat mengidentifikasi Anda.</p>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="report-contact">Kontak rahasia (WhatsApp / email, opsional)</Label>
+              <Input id="report-contact" value={reportContactInfo} onChange={(event) => setReportContactInfo(event.target.value)} maxLength={200} placeholder="Nomor WhatsApp atau email" />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Kategori insiden</Label>
+                <Select value={incidentCategory} onValueChange={(value) => setIncidentCategory(value as SafeguardingCategory)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>{Object.entries(SAFEGUARDING_CATEGORIES).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Peran pihak terlapor</Label>
+                <Select value={reportedPersonRole} onValueChange={(value) => setReportedPersonRole(value as ReportedPersonRole)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="coach">Pelatih</SelectItem>
+                    <SelectItem value="official">Pengurus / Ofisial</SelectItem>
+                    <SelectItem value="player">Pemain</SelectItem>
+                    <SelectItem value="parent">Orang Tua / Wali</SelectItem>
+                    <SelectItem value="referee">Wasit</SelectItem>
+                    <SelectItem value="organizer">Panitia</SelectItem>
+                    <SelectItem value="other">Lainnya</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5"><Label htmlFor="reported-person-name">Nama pihak terlapor</Label><Input id="reported-person-name" value={reportedPersonName} onChange={(event) => setReportedPersonName(event.target.value)} maxLength={200} /></div>
+              <div className="space-y-1.5"><Label htmlFor="victim-age">Perkiraan usia korban (4–25, opsional)</Label><Input id="victim-age" type="number" min={4} max={25} step={1} value={victimApproxAge} onChange={(event) => setVictimApproxAge(event.target.value)} /></div>
+              <div className="space-y-1.5"><Label htmlFor="incident-date">Tanggal kejadian (opsional)</Label><Input id="incident-date" type="date" value={incidentDate} onChange={(event) => setIncidentDate(event.target.value)} /></div>
+              <div className="space-y-1.5"><Label htmlFor="incident-location">Lokasi kejadian (opsional)</Label><Input id="incident-location" value={incidentLocation} onChange={(event) => setIncidentLocation(event.target.value)} maxLength={300} /></div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Tingkat urgensi</Label>
+              <Select value={reportUrgency} onValueChange={(value) => setReportUrgency(value as SafeguardingUrgency)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>{Object.entries(SAFEGUARDING_URGENCIES).map(([value, urgency]) => <SelectItem key={value} value={value}>{urgency.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="incident-description">Kronologi / kejadian (minimal 20 karakter)</Label>
+              <Textarea id="incident-description" value={incidentDescription} onChange={(event) => setIncidentDescription(event.target.value)} minLength={20} maxLength={10000} className="min-h-32" />
+            </div>
+
+            <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
+              <Button type="button" variant="outline" onClick={() => setSafeguardingOpen(false)}>Batal</Button>
+              <Button type="submit" disabled={submitSafeguardingMutation.isPending}>
+                {submitSafeguardingMutation.isPending ? "Mengirim laporan..." : "Kirim Laporan Rahasia"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(reportSuccessNumber)} onOpenChange={(open) => { if (!open) setReportSuccessNumber(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Laporan berhasil dikirim</DialogTitle>
+            <DialogDescription>Simpan nomor ini untuk referensi. Laporan anonim tidak dapat ditampilkan kembali pada daftar profil.</DialogDescription>
+          </DialogHeader>
+          <div className="select-all rounded-lg border bg-muted/40 p-4 text-center font-mono text-sm font-bold" aria-label="Nomor laporan safeguarding">{reportSuccessNumber}</div>
+          <DialogFooter><Button type="button" onClick={() => setReportSuccessNumber(null)}>Selesai</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 

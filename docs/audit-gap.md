@@ -233,3 +233,12 @@
 - [x] `/admin` menampilkan portal Askab/Askot atau DPC untuk admin regional dan mempertahankan Command Center untuk admin provinsi/superadmin.
 - [x] Unit test kontrak data dashboard regional dan label peran cabang ditambahkan.
 - [x] Vitest: 113 tes lulus; `tsc --noEmit` dan production build berhasil.
+
+## Sprint 26 — Kanal Safeguarding & Pencabutan Konsen
+
+- [x] Tabel laporan safeguarding memakai RLS tertutup; baca dibatasi pada pelapor non-anonim dan role platform safeguarding berwenang.
+- [x] RPC laporan safeguarding menjaga anonimitas pada data laporan dan audit/log akses; RPC pencabutan konsen mencatat alasan serta menangguhkan Football ID aktif untuk konsen pemrosesan data.
+- [x] Profil menyediakan kanal laporan rahasia, nomor tiket, daftar tiket non-anonim, dan dialog pencabutan konsen dengan peringatan dampak.
+- [x] Helper, unit test Vitest, dan pgTAP grant/RLS test ditambahkan.
+- [x] Migrasi Sprint 26 diterapkan ke Supabase external.
+- [x] Vitest: 118 tes lulus; `tsc --noEmit` dan production build berhasil.
