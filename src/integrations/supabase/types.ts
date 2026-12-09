@@ -1045,18 +1045,118 @@ export type Database = {
           },
         ]
       }
+      match_reports: {
+        Row: {
+          away_fair_play_score: number
+          best_player_roster_id: string | null
+          commissioner_notes: string | null
+          created_at: string
+          home_fair_play_score: number
+          id: string
+          locked_at: string | null
+          locked_by: string | null
+          match_id: string
+          pitch_condition: string
+          referee_notes: string | null
+          report_number: string
+          special_incidents: string | null
+          status: Database["public"]["Enums"]["match_report_status"]
+          submitted_at: string | null
+          submitted_by: string | null
+          updated_at: string
+          weather_condition: string
+        }
+        ComputedFields: never
+        Insert: {
+          away_fair_play_score?: number
+          best_player_roster_id?: string | null
+          commissioner_notes?: string | null
+          created_at?: string
+          home_fair_play_score?: number
+          id?: string
+          locked_at?: string | null
+          locked_by?: string | null
+          match_id: string
+          pitch_condition?: string
+          referee_notes?: string | null
+          report_number: string
+          special_incidents?: string | null
+          status?: Database["public"]["Enums"]["match_report_status"]
+          submitted_at?: string | null
+          submitted_by?: string | null
+          updated_at?: string
+          weather_condition?: string
+        }
+        Update: {
+          away_fair_play_score?: number
+          best_player_roster_id?: string | null
+          commissioner_notes?: string | null
+          created_at?: string
+          home_fair_play_score?: number
+          id?: string
+          locked_at?: string | null
+          locked_by?: string | null
+          match_id?: string
+          pitch_condition?: string
+          referee_notes?: string | null
+          report_number?: string
+          special_incidents?: string | null
+          status?: Database["public"]["Enums"]["match_report_status"]
+          submitted_at?: string | null
+          submitted_by?: string | null
+          updated_at?: string
+          weather_condition?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_reports_best_player_roster_id_fkey"
+            columns: ["best_player_roster_id"]
+            isOneToOne: false
+            referencedRelation: "competition_rosters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_reports_locked_by_fkey"
+            columns: ["locked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_reports_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: true
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_reports_submitted_by_fkey"
+            columns: ["submitted_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       matches: {
         Row: {
+          assistant_referee_1_user_id: string | null
+          assistant_referee_2_user_id: string | null
           away_score: number | null
           away_team_id: string
+          bracket_order: number | null
           competition_id: string
           created_at: string
           created_by: string | null
+          fourth_official_user_id: string | null
           home_score: number | null
           home_team_id: string
           id: string
+          knockout_round: string | null
+          match_commissioner_user_id: string | null
           match_date: string
           match_number: number
+          next_match_id: string | null
           notes: string | null
           penalty_away_score: number | null
           penalty_home_score: number | null
@@ -1068,16 +1168,23 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          assistant_referee_1_user_id?: string | null
+          assistant_referee_2_user_id?: string | null
           away_score?: number | null
           away_team_id: string
+          bracket_order?: number | null
           competition_id: string
           created_at?: string
           created_by?: string | null
+          fourth_official_user_id?: string | null
           home_score?: number | null
           home_team_id: string
           id?: string
+          knockout_round?: string | null
+          match_commissioner_user_id?: string | null
           match_date: string
           match_number: number
+          next_match_id?: string | null
           notes?: string | null
           penalty_away_score?: number | null
           penalty_home_score?: number | null
@@ -1088,16 +1195,23 @@ export type Database = {
           venue?: string | null
         }
         Update: {
+          assistant_referee_1_user_id?: string | null
+          assistant_referee_2_user_id?: string | null
           away_score?: number | null
           away_team_id?: string
+          bracket_order?: number | null
           competition_id?: string
           created_at?: string
           created_by?: string | null
+          fourth_official_user_id?: string | null
           home_score?: number | null
           home_team_id?: string
           id?: string
+          knockout_round?: string | null
+          match_commissioner_user_id?: string | null
           match_date?: string
           match_number?: number
+          next_match_id?: string | null
           notes?: string | null
           penalty_away_score?: number | null
           penalty_home_score?: number | null
@@ -1108,6 +1222,20 @@ export type Database = {
           venue?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "matches_assistant_referee_1_user_id_fkey"
+            columns: ["assistant_referee_1_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matches_assistant_referee_2_user_id_fkey"
+            columns: ["assistant_referee_2_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "matches_away_team_id_fkey"
             columns: ["away_team_id"]
@@ -1130,10 +1258,31 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "matches_fourth_official_user_id_fkey"
+            columns: ["fourth_official_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "matches_home_team_id_fkey"
             columns: ["home_team_id"]
             isOneToOne: false
             referencedRelation: "competition_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matches_match_commissioner_user_id_fkey"
+            columns: ["match_commissioner_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matches_next_match_id_fkey"
+            columns: ["next_match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
             referencedColumns: ["id"]
           },
           {
@@ -1749,6 +1898,128 @@ export type Database = {
         }
         Relationships: []
       }
+      referee_licenses: {
+        Row: {
+          certificate_file_path: string
+          certificate_hash: string
+          certificate_number: string
+          created_at: string
+          expiry_date: string | null
+          id: string
+          issued_date: string
+          license_level: Database["public"]["Enums"]["referee_license_level"]
+          referee_id: string
+          rejection_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          verification_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          certificate_file_path: string
+          certificate_hash: string
+          certificate_number: string
+          created_at?: string
+          expiry_date?: string | null
+          id?: string
+          issued_date: string
+          license_level: Database["public"]["Enums"]["referee_license_level"]
+          referee_id: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          verification_status?: string
+        }
+        Update: {
+          certificate_file_path?: string
+          certificate_hash?: string
+          certificate_number?: string
+          created_at?: string
+          expiry_date?: string | null
+          id?: string
+          issued_date?: string
+          license_level?: Database["public"]["Enums"]["referee_license_level"]
+          referee_id?: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          verification_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referee_licenses_referee_id_fkey"
+            columns: ["referee_id"]
+            isOneToOne: false
+            referencedRelation: "referees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referee_licenses_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      referees: {
+        Row: {
+          created_at: string
+          highest_license_level:
+            | Database["public"]["Enums"]["referee_license_level"]
+            | null
+          id: string
+          regency_id: string | null
+          registration_number: string | null
+          status: Database["public"]["Enums"]["referee_status"]
+          total_matches_officiated: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          highest_license_level?:
+            | Database["public"]["Enums"]["referee_license_level"]
+            | null
+          id?: string
+          regency_id?: string | null
+          registration_number?: string | null
+          status?: Database["public"]["Enums"]["referee_status"]
+          total_matches_officiated?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          highest_license_level?:
+            | Database["public"]["Enums"]["referee_license_level"]
+            | null
+          id?: string
+          regency_id?: string | null
+          registration_number?: string | null
+          status?: Database["public"]["Enums"]["referee_status"]
+          total_matches_officiated?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referees_regency_id_fkey"
+            columns: ["regency_id"]
+            isOneToOne: false
+            referencedRelation: "regencies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referees_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       regencies: {
         Row: {
           code: string
@@ -1779,6 +2050,95 @@ export type Database = {
           type?: string
         }
         Relationships: []
+      }
+      safeguarding_reports: {
+        Row: {
+          assigned_officer_user_id: string | null
+          created_at: string
+          description: string
+          id: string
+          incident_category: string
+          incident_date: string | null
+          incident_location: string | null
+          is_anonymous: boolean
+          organization_id: string | null
+          report_number: string
+          reported_person_name: string
+          reported_person_role: string
+          reporter_contact_info: string | null
+          reporter_user_id: string | null
+          resolution_notes: string | null
+          status: string
+          updated_at: string
+          urgency: string
+          victim_approx_age: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_officer_user_id?: string | null
+          created_at?: string
+          description: string
+          id?: string
+          incident_category: string
+          incident_date?: string | null
+          incident_location?: string | null
+          is_anonymous?: boolean
+          organization_id?: string | null
+          report_number: string
+          reported_person_name: string
+          reported_person_role: string
+          reporter_contact_info?: string | null
+          reporter_user_id?: string | null
+          resolution_notes?: string | null
+          status?: string
+          updated_at?: string
+          urgency?: string
+          victim_approx_age?: number | null
+        }
+        Update: {
+          assigned_officer_user_id?: string | null
+          created_at?: string
+          description?: string
+          id?: string
+          incident_category?: string
+          incident_date?: string | null
+          incident_location?: string | null
+          is_anonymous?: boolean
+          organization_id?: string | null
+          report_number?: string
+          reported_person_name?: string
+          reported_person_role?: string
+          reporter_contact_info?: string | null
+          reporter_user_id?: string | null
+          resolution_notes?: string | null
+          status?: string
+          updated_at?: string
+          urgency?: string
+          victim_approx_age?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "safeguarding_reports_assigned_officer_user_id_fkey"
+            columns: ["assigned_officer_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "safeguarding_reports_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "safeguarding_reports_reporter_user_id_fkey"
+            columns: ["reporter_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       teams: {
         Row: {
@@ -1916,6 +2276,17 @@ export type Database = {
         Args: { _approval_id: string; _organization: string }
         Returns: undefined
       }
+      assign_match_officials: {
+        Args: {
+          _ar1_id?: string
+          _ar2_id?: string
+          _fourth_official_id?: string
+          _match_commissioner_id?: string
+          _match_id: string
+          _referee_id: string
+        }
+        Returns: Json
+      }
       assign_team_head_coach: {
         Args: { _coach_user_id?: string; _team_id: string }
         Returns: Json
@@ -1944,6 +2315,10 @@ export type Database = {
           id: string
           status: string
         }[]
+      }
+      check_roster_suspension: {
+        Args: { _match_id: string; _roster_id: string }
+        Returns: Json
       }
       create_club_team: {
         Args: {
@@ -2073,6 +2448,10 @@ export type Database = {
           transfer_id: string
         }[]
       }
+      get_competition_bracket: {
+        Args: { _competition_id: string }
+        Returns: Json
+      }
       get_competition_matches: {
         Args: { _competition_id: string }
         Returns: {
@@ -2161,6 +2540,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      get_match_bap_data: { Args: { _match_id: string }; Returns: Json }
       get_match_detail: { Args: { _match_id: string }; Returns: Json }
       get_match_dsp_print_data: {
         Args: { _competition_team_id: string; _match_id: string }
@@ -2199,6 +2579,25 @@ export type Database = {
           kind: Database["public"]["Enums"]["organization_kind"]
           name: string
           position: string
+        }[]
+      }
+      get_my_regional_branch_dashboard: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_my_safeguarding_reports: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          id: string
+          incident_category: string
+          incident_date: string
+          report_number: string
+          reported_person_name: string
+          reported_person_role: string
+          resolution_notes: string
+          status: string
+          urgency: string
         }[]
       }
       get_open_competitions_for_club: {
@@ -2256,6 +2655,29 @@ export type Database = {
           position: string
         }[]
       }
+      get_referee_assigned_matches: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_referee_verification_queue: {
+        Args: { _status?: string }
+        Returns: {
+          certificate_file_path: string
+          certificate_number: string
+          email: string
+          expiry_date: string
+          full_name: string
+          issued_date: string
+          license_id: string
+          license_level: Database["public"]["Enums"]["referee_license_level"]
+          license_status: string
+          referee_id: string
+          referee_user_id: string
+          regency: string
+          rejection_reason: string
+          submitted_at: string
+        }[]
+      }
       get_regional_branches_summary: {
         Args: { _kind?: string }
         Returns: {
@@ -2269,6 +2691,18 @@ export type Database = {
           regency_id: string
           regency_name: string
           regency_type: string
+        }[]
+      }
+      get_team_disciplinary_status: {
+        Args: { _competition_team_id: string; _match_id: string }
+        Returns: {
+          is_suspended: boolean
+          jersey_number: number
+          player_name: string
+          red_cards: number
+          roster_id: string
+          suspension_reason: string
+          yellow_cards: number
         }[]
       }
       grant_admin_mandate: {
@@ -2291,6 +2725,16 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      lock_and_finalize_match_report: {
+        Args: {
+          _away_score: number
+          _home_score: number
+          _match_id: string
+          _penalty_away?: number
+          _penalty_home?: number
+        }
+        Returns: Json
       }
       log_sensitive_data_access: {
         Args: {
@@ -2373,6 +2817,10 @@ export type Database = {
           _team_id: string
           _user_id: string
         }
+        Returns: string
+      }
+      register_referee_profile: {
+        Args: { _regency_id?: string }
         Returns: string
       }
       register_team_to_competition: {
@@ -2458,8 +2906,34 @@ export type Database = {
         }
         Returns: undefined
       }
+      review_referee_license: {
+        Args: {
+          _action: string
+          _license_id: string
+          _rejection_reason?: string
+        }
+        Returns: Json
+      }
       revoke_admin_mandate: {
         Args: { _mandate_id: string; _reason: string }
+        Returns: Json
+      }
+      revoke_consent: {
+        Args: { _consent_id: string; _reason: string }
+        Returns: Json
+      }
+      save_match_report: {
+        Args: {
+          _away_fair_play_score: number
+          _best_player_roster_id?: string
+          _commissioner_notes?: string
+          _home_fair_play_score: number
+          _match_id: string
+          _pitch_condition: string
+          _referee_notes?: string
+          _special_incidents?: string
+          _weather_condition: string
+        }
         Returns: Json
       }
       schedule_competition_match: {
@@ -2549,6 +3023,33 @@ export type Database = {
         }
         Returns: string
       }
+      submit_referee_license: {
+        Args: {
+          _cert_number: string
+          _expiry_date: string
+          _file_hash: string
+          _file_path: string
+          _issued_date: string
+          _license_level: Database["public"]["Enums"]["referee_license_level"]
+        }
+        Returns: string
+      }
+      submit_safeguarding_report: {
+        Args: {
+          _description: string
+          _incident_category: string
+          _incident_date: string
+          _incident_location: string
+          _is_anonymous: boolean
+          _organization_id: string
+          _reported_person_name: string
+          _reported_person_role: string
+          _reporter_contact_info: string
+          _urgency: string
+          _victim_approx_age: number
+        }
+        Returns: Json
+      }
       toggle_competition_team_roster_lock: {
         Args: {
           _competition_team_id: string
@@ -2633,6 +3134,7 @@ export type Database = {
         | "red_card"
         | "substitution_in"
         | "substitution_out"
+      match_report_status: "draft" | "submitted" | "verified" | "locked"
       match_status:
         | "scheduled"
         | "in_progress"
@@ -2648,6 +3150,17 @@ export type Database = {
         | "eo"
         | "venue"
         | "partner"
+      referee_license_level:
+        | "c3_regional"
+        | "c2_provincial"
+        | "c1_national"
+        | "fifa"
+      referee_status:
+        | "draft"
+        | "pending"
+        | "verified"
+        | "suspended"
+        | "rejected"
       roster_screening_status: "pending" | "verified" | "rejected"
       roster_source_type: "permanent" | "loan"
     }
@@ -2827,6 +3340,7 @@ export const Constants = {
         "substitution_in",
         "substitution_out",
       ],
+      match_report_status: ["draft", "submitted", "verified", "locked"],
       match_status: [
         "scheduled",
         "in_progress",
@@ -2844,6 +3358,13 @@ export const Constants = {
         "venue",
         "partner",
       ],
+      referee_license_level: [
+        "c3_regional",
+        "c2_provincial",
+        "c1_national",
+        "fifa",
+      ],
+      referee_status: ["draft", "pending", "verified", "suspended", "rejected"],
       roster_screening_status: ["pending", "verified", "rejected"],
       roster_source_type: ["permanent", "loan"],
     },
