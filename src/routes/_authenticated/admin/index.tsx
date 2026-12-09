@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Activity,
@@ -35,7 +36,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { myIdentityQuery } from "@/lib/me";
 import { fetchEcosystemMetrics, fetchRecentAuditLogs, fetchRecentDataAccessLogs, DEFAULT_APP_SETTINGS, validateSettingsInput, type EcosystemMetrics, type AppSystemSettings } from "@/lib/superadmin-dashboard";
-import { fetchRegionalBranchesSummary, grantAdminMandate, revokeAdminMandate, ADMIN_ROLE_LABELS, type AdminRoleType, type RegionalBranchSummary } from "@/lib/governance-mandates";
+import { fetchMyRegionalBranchDashboard, fetchRegionalBranchesSummary, grantAdminMandate, revokeAdminMandate, ADMIN_ROLE_LABELS, type AdminRoleType, type RegionalBranchDashboardData, type RegionalBranchSummary } from "@/lib/governance-mandates";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
@@ -47,7 +48,14 @@ export const Route = createFileRoute("/_authenticated/admin/")({
 
 function SuperAdminCommandCenter() {
   const data = Route.useLoaderData();
-  const canAccess = data.roles.some((role: string) => ["platform_super_admin", "pssi_provincial_admin", "apssi_provincial_admin"].includes(role));
+  const isProvincialOrSuper = data.roles.some((role: string) => ["platform_super_admin", "pssi_provincial_admin", "apssi_provincial_admin"].includes(role));
+  const isRegionalAdmin = data.roles.some((role: string) => ["pssi_regional_admin", "apssi_regional_admin"].includes(role));
+  const canAccess = isProvincialOrSuper || isRegionalAdmin;
+  const regionalDashboard = useQuery({
+    queryKey: ["my-regional-branch-dashboard", data.userId],
+    queryFn: fetchMyRegionalBranchDashboard,
+    enabled: isRegionalAdmin && !isProvincialOrSuper,
+  });
   const [metrics, setMetrics] = useState<EcosystemMetrics | null>(null);
   const [branches, setBranches] = useState<RegionalBranchSummary[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
@@ -70,7 +78,7 @@ function SuperAdminCommandCenter() {
   const [grantNotes, setGrantNotes] = useState("");
 
   useEffect(() => {
-    if (!canAccess) {
+    if (!isProvincialOrSuper) {
       setLoading(false);
       return;
     }
@@ -87,7 +95,7 @@ function SuperAdminCommandCenter() {
       setAccessLogs(nextAccess);
       setActiveMandates(mandates.data ?? []);
     }).catch((error) => toast.error(error instanceof Error ? error.message : "Gagal memuat dashboard.")).finally(() => setLoading(false));
-  }, [canAccess]);
+  }, [isProvincialOrSuper]);
 
   async function refreshMandates() {
     const result = await rpcClient.from("admin_mandates").select("id, user_id, organization_id, role, position, sk_number, sk_date, start_date, end_date, status, sk_document_url").eq("status", "active").order("created_at", { ascending: false }).limit(50);
@@ -145,6 +153,10 @@ function SuperAdminCommandCenter() {
         <div className="mx-auto max-w-md p-5"><Alert variant="destructive"><LockKeyhole className="size-4" /><AlertTitle>Wewenang tidak cukup</AlertTitle><AlertDescription>Hanya Super Admin, Asprov PSSI, atau DPD APSSI yang dapat membuka pusat komando ini.</AlertDescription></Alert></div>
       </div>
     );
+  }
+
+  if (isRegionalAdmin && !isProvincialOrSuper) {
+    return <RegionalBranchPortal data={regionalDashboard.data} isPending={regionalDashboard.isPending} error={regionalDashboard.error} />;
   }
 
   return (
@@ -208,6 +220,71 @@ function SuperAdminCommandCenter() {
       <Dialog open={grantOpen} onOpenChange={setGrantOpen}><DialogContent className="max-h-[92dvh] overflow-y-auto"><DialogHeader><DialogTitle>Terbitkan Mandat SK Pengurus</DialogTitle><DialogDescription>Pengangkatan resmi menggunakan hierarki PSSI/APSSI dan SK pelantikan.</DialogDescription></DialogHeader><form onSubmit={handleGrant} className="space-y-3"><SettingInput label="User ID Penerima" value={grantUserId} onChange={setGrantUserId} /><SettingInput label="Organization ID" value={grantOrganizationId} onChange={setGrantOrganizationId} /><div className="space-y-1.5"><Label>Peran</Label><Select value={grantRole} onValueChange={(value) => setGrantRole(value as AdminRoleType)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{Object.entries(ADMIN_ROLE_LABELS).map(([role, label]) => <SelectItem key={role} value={role}>{label}</SelectItem>)}</SelectContent></Select></div><SettingInput label="Jabatan" value={grantPosition} onChange={setGrantPosition} /><SettingInput label="Nomor SK" value={grantSkNumber} onChange={setGrantSkNumber} /><SettingInput label="Tanggal SK" type="date" value={grantSkDate} onChange={setGrantSkDate} /><SettingInput label="Tanggal Selesai (kosong = 4 tahun)" type="date" value={grantEndDate} onChange={setGrantEndDate} /><SettingInput label="URL Dokumen SK" value={grantDocumentUrl} onChange={setGrantDocumentUrl} /><div className="space-y-1.5"><Label>Catatan</Label><Textarea value={grantNotes} onChange={(event) => setGrantNotes(event.target.value)} /></div><DialogFooter><Button type="button" variant="outline" onClick={() => setGrantOpen(false)}>Batal</Button><Button type="submit">Terbitkan Mandat</Button></DialogFooter></form></DialogContent></Dialog>
 
       <Dialog open={revokeOpen} onOpenChange={setRevokeOpen}><DialogContent><DialogHeader><DialogTitle>Cabut Mandat Pengurus</DialogTitle><DialogDescription>Alasan pencabutan wajib dicatat untuk audit UU PDP.</DialogDescription></DialogHeader><div className="space-y-2"><Label htmlFor="revoke-reason">Alasan Pencabutan</Label><Textarea id="revoke-reason" value={revokeReason} onChange={(event) => setRevokeReason(event.target.value)} placeholder="Minimal 5 karakter" /></div><DialogFooter><Button variant="outline" onClick={() => setRevokeOpen(false)}>Batal</Button><Button variant="destructive" onClick={() => void handleRevoke()}>Cabut Mandat</Button></DialogFooter></DialogContent></Dialog>
+    </div>
+  );
+}
+
+function RegionalBranchPortal({ data, isPending, error }: { data: RegionalBranchDashboardData | undefined; isPending: boolean; error: Error | null }) {
+  if (isPending) {
+    return <div className="mx-auto max-w-5xl pb-10"><PageHeader title="Portal Cabang Kabupaten/Kota" subtitle="Memuat wilayah mandat Anda" /><div className="flex min-h-48 items-center justify-center"><LoaderCircle className="size-6 animate-spin text-primary" /></div></div>;
+  }
+
+  if (error) {
+    return <div className="mx-auto max-w-5xl pb-10"><PageHeader title="Portal Cabang Kabupaten/Kota" subtitle="Dashboard pengurus wilayah" /><div className="px-4"><Alert variant="destructive"><AlertTitle>Dashboard cabang gagal dimuat</AlertTitle><AlertDescription>{error.message}</AlertDescription></Alert></div></div>;
+  }
+
+  if (!data?.has_branch || !data.branch || !data.regency || !data.metrics) {
+    return <div className="mx-auto max-w-5xl pb-10"><PageHeader title="Portal Cabang Kabupaten/Kota" subtitle="Dashboard pengurus wilayah" /><div className="px-4"><Alert><AlertTitle>Mandat cabang aktif tidak ditemukan</AlertTitle><AlertDescription>Pastikan SK mandat Anda masih aktif dan terhubung ke organisasi kabupaten/kota.</AlertDescription></Alert></div></div>;
+  }
+
+  const { branch, regency, metrics } = data;
+  const organizationBrand = branch.organization_kind === "pssi" ? "PSSI" : "APSSI";
+  const dateLabel = (date: string | null) => date ? new Date(`${date.slice(0, 10)}T00:00:00`).toLocaleDateString("id-ID", { dateStyle: "long" }) : "Tidak ditentukan";
+  const cards = [
+    { label: "Klub / SSB Binaan", value: metrics.total_clubs, icon: Building2 },
+    { label: "Pelatih Terdaftar", value: metrics.total_coaches, icon: Award },
+    { label: "Wasit Cabang", value: metrics.total_referees, icon: ShieldCheck },
+    { label: "Turnamen Lokal", value: metrics.total_competitions, icon: Trophy },
+  ];
+
+  return (
+    <div className="mx-auto max-w-5xl pb-10">
+      <PageHeader title="Portal Cabang Kabupaten/Kota" subtitle={`${branch.organization_name} · ${regency.name}`} />
+      <div className="space-y-5 px-4 py-5 sm:px-6">
+        <div className="flex flex-wrap items-center gap-3 border-b pb-4">
+          <img src={branch.organization_kind === "pssi" ? "/images/logo_pssi.png" : "/images/logo_apssi.png"} alt={organizationBrand} className="size-11 object-contain" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold uppercase text-muted-foreground">{organizationBrand} · {regency.type}</p>
+            <h2 className="text-lg font-bold">{branch.organization_name}</h2>
+            <p className="text-sm text-muted-foreground">{regency.name} · {regency.code}</p>
+          </div>
+          <Badge variant="outline">{branch.organization_code}</Badge>
+        </div>
+
+        <Card>
+          <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Gavel className="size-4 text-primary" /> Mandat Pengurus</CardTitle></CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div><p className="text-xs text-muted-foreground">Posisi / Jabatan</p><p className="mt-1 text-sm font-semibold">{branch.position}</p></div>
+            <div><p className="text-xs text-muted-foreground">Nomor SK Penetapan</p><p className="mt-1 text-sm font-semibold">{branch.sk_number}</p></div>
+            <div><p className="text-xs text-muted-foreground">Tanggal SK</p><p className="mt-1 text-sm font-semibold">{dateLabel(branch.sk_date)}</p></div>
+            <div><p className="text-xs text-muted-foreground">Masa Bakti</p><p className="mt-1 text-sm font-semibold">{dateLabel(branch.start_date)} – {dateLabel(branch.end_date)}</p></div>
+            {branch.sk_document_url ? <div className="sm:col-span-2 lg:col-span-4"><a className="text-sm font-semibold text-primary underline-offset-4 hover:underline" href={branch.sk_document_url} target="_blank" rel="noreferrer">Buka Berkas SK Resmi</a></div> : null}
+          </CardContent>
+        </Card>
+
+        <section aria-label="Metrik wilayah" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {cards.map(({ label, value, icon: Icon }) => <Card key={label}><CardContent className="p-4"><Icon className="size-4 text-primary" /><p className="mt-2 text-2xl font-black">{value}</p><p className="mt-1 text-xs font-medium text-muted-foreground">{label}</p></CardContent></Card>)}
+        </section>
+
+        <section aria-label="Akses cepat" className="space-y-2">
+          <h2 className="text-sm font-bold">Akses Cepat</h2>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <Link to="/admin/verifikasi" className="rounded-md border bg-card p-4 transition hover:border-primary/50"><FileCheck2 className="size-5 text-primary" /><p className="mt-3 text-sm font-bold">Verifikasi Berkas Wilayah</p></Link>
+            <Link to="/organisasi" className="rounded-md border bg-card p-4 transition hover:border-primary/50"><Building2 className="size-5 text-primary" /><p className="mt-3 text-sm font-bold">Daftar Tim &amp; Klub</p></Link>
+            <Link to="/admin/wasit" className="rounded-md border bg-card p-4 transition hover:border-primary/50"><ShieldCheck className="size-5 text-primary" /><p className="mt-3 text-sm font-bold">Perangkat Wasit</p></Link>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

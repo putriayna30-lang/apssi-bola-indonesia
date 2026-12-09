@@ -225,3 +225,11 @@
 - [x] Tautan cepat navigasi portal admin APSSI terpasang di `/profil` dan `/admin/verifikasi`.
 - [x] Direktori publik pelatih berlisensi APSSI Sulsel dengan filter kab/kota dan lisensi terpasang di `/organisasi`.
 - [x] Status kesiapan domain Coach (APSSI) resmi mencapai 95% (Production-Ready).
+
+## Sprint 24 — Akses BAP Lapangan & Portal Cabang
+
+- [x] RPC dashboard cabang hanya mengembalikan mandat regional aktif pemanggil beserta metrik wilayah.
+- [x] Dialog BAP reusable tersedia dari profil tugas wasit, dengan penyimpanan, finalisasi berkonfirmasi, status read-only terkunci, dan ekspor PDF.
+- [x] `/admin` menampilkan portal Askab/Askot atau DPC untuk admin regional dan mempertahankan Command Center untuk admin provinsi/superadmin.
+- [x] Unit test kontrak data dashboard regional dan label peran cabang ditambahkan.
+- [x] Vitest: 113 tes lulus; `tsc --noEmit` dan production build berhasil.

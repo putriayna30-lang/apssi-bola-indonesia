@@ -3,6 +3,7 @@ import {
   validateSkNumber,
   validateMandateDates,
   ADMIN_ROLE_LABELS,
+  type RegionalBranchDashboardData,
 } from "./governance-mandates";
 
 describe("Governance Mandates Validation", () => {
@@ -32,5 +33,32 @@ describe("Governance Mandates Validation", () => {
     expect(ADMIN_ROLE_LABELS.apssi_provincial_admin).toBe("Pengurus DPD APSSI Sulsel");
     expect(ADMIN_ROLE_LABELS.pssi_regional_admin).toBe("Pengurus Askab/Askot PSSI");
     expect(ADMIN_ROLE_LABELS.apssi_regional_admin).toBe("Pengurus DPC APSSI Kab/Kota");
+  });
+
+  it("supports regional dashboard response with branch, regency, and metrics", () => {
+    const dashboard: RegionalBranchDashboardData = {
+      has_branch: true,
+      branch: {
+        mandate_id: "mandate-1",
+        organization_id: "org-1",
+        organization_name: "Askab PSSI Gowa",
+        organization_kind: "pssi",
+        organization_code: "PSSI-KB-7306",
+        role: "pssi_regional_admin",
+        position: "Ketua",
+        sk_number: "SK-01/2026",
+        sk_date: "2026-01-01",
+        start_date: "2026-01-01",
+        end_date: null,
+        sk_document_url: null,
+      },
+      regency: { id: "regency-1", code: "73.06", name: "Kabupaten Gowa", type: "kabupaten" },
+      metrics: { total_clubs: 12, total_coaches: 8, total_referees: 6, total_competitions: 2 },
+    };
+
+    expect(dashboard.has_branch).toBe(true);
+    expect(dashboard.branch?.organization_kind).toBe("pssi");
+    expect(dashboard.regency?.type).toBe("kabupaten");
+    expect(dashboard.metrics?.total_clubs).toBe(12);
   });
 });

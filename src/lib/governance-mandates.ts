@@ -32,6 +32,36 @@ export interface RegionalBranchSummary {
   apssi_active_mandates_count: number;
 }
 
+export interface RegionalBranchDashboardData {
+  has_branch: boolean;
+  branch?: {
+    mandate_id: string;
+    organization_id: string;
+    organization_name: string;
+    organization_kind: "pssi" | "apssi";
+    organization_code: string;
+    role: AdminRoleType;
+    position: string;
+    sk_number: string;
+    sk_date: string;
+    start_date: string;
+    end_date: string | null;
+    sk_document_url: string | null;
+  };
+  regency?: {
+    id: string;
+    code: string;
+    name: string;
+    type: "kabupaten" | "kota";
+  };
+  metrics?: {
+    total_clubs: number;
+    total_coaches: number;
+    total_referees: number;
+    total_competitions: number;
+  };
+}
+
 export const ADMIN_ROLE_LABELS: Record<AdminRoleType, string> = {
   platform_super_admin: "Super Admin Platform",
   pssi_provincial_admin: "Pengurus Asprov PSSI Sulsel",
@@ -91,4 +121,11 @@ export async function fetchRegionalBranchesSummary() {
   const { data, error } = await rpcClient.rpc("get_regional_branches_summary", {});
   if (error) throw error;
   return (data || []) as RegionalBranchSummary[];
+}
+
+export async function fetchMyRegionalBranchDashboard(): Promise<RegionalBranchDashboardData> {
+  const rpcClient = supabase as unknown as { rpc: (fn: string) => Promise<{ data: unknown; error: { message: string } | null }> };
+  const { data, error } = await rpcClient.rpc("get_my_regional_branch_dashboard");
+  if (error) throw error;
+  return (data ?? { has_branch: false }) as RegionalBranchDashboardData;
 }

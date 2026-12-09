@@ -26,6 +26,7 @@ import { formatRegistrationStatus } from "@/lib/player-transfer";
 import { exportTransferRecommendationPdf } from "@/lib/transfer-pdf-export";
 import { DigitalCoachCard } from "@/components/card/DigitalCoachCard";
 import { DigitalRefereeCard } from "@/components/card/DigitalRefereeCard";
+import { MatchBapDialog } from "@/components/competition/MatchBapDialog";
 import {
   canReviewRefereeLicense,
   REFEREE_LICENSE_OPTIONS,
@@ -79,6 +80,7 @@ function Profile() {
   const [pdpOpen, setPdpOpen] = useState(false);
   const [coachCardOpen, setCoachCardOpen] = useState(false);
   const [refereeCardOpen, setRefereeCardOpen] = useState(false);
+  const [selectedBapMatchId, setSelectedBapMatchId] = useState<string | null>(null);
   const [refereeLicenseDialogOpen, setRefereeLicenseDialogOpen] = useState(false);
   const [selectedRefereeRegencyId, setSelectedRefereeRegencyId] = useState("");
   const [refereeLicenseLevel, setRefereeLicenseLevel] = useState<RefereeLicenseLevel>("c3_regional");
@@ -979,12 +981,19 @@ function Profile() {
                 <p className="mt-1 text-center text-xs text-muted-foreground">{new Date(match.match_date).toLocaleString("id-ID")}{match.venue ? ` · ${match.venue}` : ""}</p>
                 <div className="mt-3 flex items-center justify-between gap-2">
                   <Badge variant="outline" className="text-[10px]">{match.my_role}</Badge>
-                  <Button asChild size="sm" variant="outline"><Link to="/admin/kompetisi">Isi / Buka BAP Lapangan</Link></Button>
+                  <Button size="sm" variant="outline" onClick={() => setSelectedBapMatchId(match.match_id)}>Isi / Buka BAP Lapangan</Button>
                 </div>
               </article>
             )) : (
               <p className="rounded-lg border border-dashed p-4 text-xs text-muted-foreground">Belum ada pertandingan yang ditugaskan kepada perangkat ini.</p>
             )}
+            <MatchBapDialog
+              open={Boolean(selectedBapMatchId)}
+              onOpenChange={(open) => { if (!open) setSelectedBapMatchId(null); }}
+              matchId={selectedBapMatchId}
+              canFinalize={refereeAssignments.data?.find((match) => match.match_id === selectedBapMatchId)?.my_role === "Wasit Utama" || refereeAssignments.data?.find((match) => match.match_id === selectedBapMatchId)?.my_role === "Pengawas Pertandingan"}
+              onSuccess={() => void refereeAssignments.refetch()}
+            />
           </section>
         ) : null}
 
