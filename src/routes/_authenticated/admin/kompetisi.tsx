@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CalendarPlus, Check, FileDown, Lock, ShieldAlert, Trash2, Unlock, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PageHeader } from "@/components/AppShell";
@@ -14,10 +14,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { Slider } from "@/components/ui/slider";
 import { supabase } from "@/integrations/supabase/client";
 import { myIdentityQuery } from "@/lib/me";
 import { formatMatchFormat, formatRosterScreeningStatus, validateRejectionReason } from "@/lib/competition-management";
 import { exportMatchDspOfficialPdf, type MatchDspExportData } from "@/lib/dsp-pdf-export";
+import { exportBapToPdf } from "@/lib/bap-pdf-export";
+import type { MatchBapData, PitchCondition, WeatherCondition } from "@/lib/match-report-management";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
@@ -63,6 +66,15 @@ function TournamentOrganizerPortal() {
   const [eventType, setEventType] = useState("goal");
   const [eventMinute, setEventMinute] = useState("1");
   const [eventNotes, setEventNotes] = useState("");
+  const [bapOpen, setBapOpen] = useState(false);
+  const [bapWeather, setBapWeather] = useState<WeatherCondition>("Cerah");
+  const [bapPitch, setBapPitch] = useState<PitchCondition>("Baik");
+  const [bapHomeFairPlay, setBapHomeFairPlay] = useState(10);
+  const [bapAwayFairPlay, setBapAwayFairPlay] = useState(10);
+  const [bapIncidents, setBapIncidents] = useState("");
+  const [bapRefereeNotes, setBapRefereeNotes] = useState("");
+  const [bapCommissionerNotes, setBapCommissionerNotes] = useState("");
+  const [bapBestPlayerRosterId, setBapBestPlayerRosterId] = useState("");
   const [competitionName, setCompetitionName] = useState("");
   const [season, setSeason] = useState("2026");
   const [ageCategoryId, setAgeCategoryId] = useState("");
@@ -169,6 +181,16 @@ function TournamentOrganizerPortal() {
       const { data: rows, error } = await rpcClient.rpc("get_competition_team_roster", { _competition_team_id: eventTeamId });
       if (error) throw error;
       return rows ?? [] as any[];
+    },
+  });
+
+  const bapData = useQuery({
+    queryKey: ["match-bap-data", selectedMatch?.match_id],
+    enabled: Boolean(selectedMatch?.match_id && bapOpen),
+    queryFn: async () => {
+      const { data: detail, error } = await rpcClient.rpc("get_match_bap_data", { _match_id: selectedMatch.match_id });
+      if (error) throw error;
+      return detail as MatchBapData | null;
     },
   });
 
@@ -311,6 +333,69 @@ function TournamentOrganizerPortal() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Peristiwa laga gagal dicatat."),
   });
 
+  useEffect(() => {
+    const report = bapData.data?.report;
+    if (!report) return;
+    if (report.weather_condition) setBapWeather(report.weather_condition);
+    if (report.pitch_condition) setBapPitch(report.pitch_condition);
+    if (typeof report.home_fair_play_score === "number") setBapHomeFairPlay(report.home_fair_play_score);
+    if (typeof report.away_fair_play_score === "number") setBapAwayFairPlay(report.away_fair_play_score);
+    setBapIncidents(report.special_incidents ?? "");
+    setBapRefereeNotes(report.referee_notes ?? "");
+    setBapCommissionerNotes(report.commissioner_notes ?? "");
+  }, [bapData.data]);
+
+  const saveBapMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedMatch?.match_id) throw new Error("Pertandingan belum dipilih.");
+      const { error } = await rpcClient.rpc("save_match_report", {
+        _match_id: selectedMatch.match_id,
+        _pitch_condition: bapPitch,
+        _weather_condition: bapWeather,
+        _home_fair_play_score: bapHomeFairPlay,
+        _away_fair_play_score: bapAwayFairPlay,
+        _special_incidents: bapIncidents.trim() || null,
+        _referee_notes: bapRefereeNotes.trim() || null,
+        _commissioner_notes: bapCommissionerNotes.trim() || null,
+        _best_player_roster_id: bapBestPlayerRosterId || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Draf laporan pertandingan tersimpan.");
+      void queryClient.invalidateQueries({ queryKey: ["match-bap-data", selectedMatch?.match_id] });
+      invalidateCompetition();
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Laporan gagal disimpan."),
+  });
+
+  const finalizeBapMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedMatch?.match_id) throw new Error("Pertandingan belum dipilih.");
+      await saveBapMutation.mutateAsync();
+      const { error } = await rpcClient.rpc("lock_and_finalize_match_report", {
+        _match_id: selectedMatch.match_id,
+        _home_score: Number(homeScore),
+        _away_score: Number(awayScore),
+        _penalty_home: null,
+        _penalty_away: null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("BAP dikunci dan pertandingan difinalisasi.");
+      void queryClient.invalidateQueries({ queryKey: ["match-bap-data", selectedMatch?.match_id] });
+      invalidateCompetition();
+      setBapOpen(false);
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Finalisasi BAP gagal."),
+  });
+
+  const downloadBap = async () => {
+    if (!bapData.data) throw new Error("Data BAP belum tersedia.");
+    await exportBapToPdf(bapData.data);
+  };
+
   const removeEventMutation = useMutation({
     mutationFn: async (eventId: string) => {
       const { error } = await rpcClient.rpc("remove_match_event", { _event_id: eventId });
@@ -416,7 +501,7 @@ function TournamentOrganizerPortal() {
         <TabsContent value="matches" className="mt-4 space-y-3">
           <div className="flex justify-end"><Button onClick={() => setScheduleOpen(true)}><CalendarPlus className="mr-2 size-4" />Jadwalkan Pertandingan Baru</Button></div>
           {matches.data?.length ? matches.data.map((row: any) => (
-            <article key={row.match_id} className="rounded-lg border bg-card p-3"><div className="flex justify-between gap-2"><Badge variant="outline">#{row.match_number} · {row.round_name}</Badge><Badge>{row.status}</Badge></div><p className="mt-3 text-center font-bold">{row.home_team_name} {row.status === "completed" ? `${row.home_score ?? 0}-${row.away_score ?? 0}` : "vs"} {row.away_team_name}</p><p className="mt-1 text-center text-xs text-muted-foreground">{new Date(row.match_date).toLocaleString("id-ID")}</p><div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => { setSelectedMatch(row); setHomeScore(String(row.home_score ?? 0)); setAwayScore(String(row.away_score ?? 0)); setScoreOpen(true); }}>Input Skor &amp; Selesai</Button><Button size="sm" variant="outline" onClick={() => { setSelectedMatch(row); setEventOpen(true); }}>Catat Peristiwa</Button><Button size="sm" variant="outline" onClick={() => { setSelectedMatch(row); void downloadDsp(row.match_id, row.home_competition_team_id); }}><FileDown className="mr-1 size-3.5" />DSP Tuan Rumah</Button><Button size="sm" variant="outline" onClick={() => { setSelectedMatch(row); void downloadDsp(row.match_id, row.away_competition_team_id); }}><FileDown className="mr-1 size-3.5" />DSP Tamu</Button></div></article>
+            <article key={row.match_id} className="rounded-lg border bg-card p-3"><div className="flex justify-between gap-2"><Badge variant="outline">#{row.match_number} · {row.round_name}</Badge><Badge>{row.status}</Badge></div><p className="mt-3 text-center font-bold">{row.home_team_name} {row.status === "completed" ? `${row.home_score ?? 0}-${row.away_score ?? 0}` : "vs"} {row.away_team_name}</p><p className="mt-1 text-center text-xs text-muted-foreground">{new Date(row.match_date).toLocaleString("id-ID")}</p><div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => { setSelectedMatch(row); setHomeScore(String(row.home_score ?? 0)); setAwayScore(String(row.away_score ?? 0)); setScoreOpen(true); }}>Input Skor &amp; Selesai</Button><Button size="sm" variant="outline" onClick={() => { setSelectedMatch(row); setEventOpen(true); }}>Catat Peristiwa</Button><Button size="sm" variant="outline" onClick={() => { setSelectedMatch(row); setHomeScore(String(row.home_score ?? 0)); setAwayScore(String(row.away_score ?? 0)); setBapOpen(true); }}><FileDown className="mr-1 size-3.5" />Laporan Wasit / BAP</Button><Button size="sm" variant="outline" onClick={() => { setSelectedMatch(row); void downloadDsp(row.match_id, row.home_competition_team_id); }}><FileDown className="mr-1 size-3.5" />DSP Tuan Rumah</Button><Button size="sm" variant="outline" onClick={() => { setSelectedMatch(row); void downloadDsp(row.match_id, row.away_competition_team_id); }}><FileDown className="mr-1 size-3.5" />DSP Tamu</Button></div></article>
           )) : <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Belum ada jadwal pertandingan.</p>}
         </TabsContent>
       </Tabs>
@@ -429,6 +514,8 @@ function TournamentOrganizerPortal() {
       <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}><DialogContent className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>Jadwalkan Pertandingan Baru</DialogTitle></DialogHeader><div className="grid gap-3"><Label>Nomor Pertandingan</Label><Input type="number" min={1} value={matchNumber} onChange={(event) => setMatchNumber(event.target.value)} /><Label>Babak</Label><Input value={roundName} onChange={(event) => setRoundName(event.target.value)} /><Label>Tuan Rumah</Label><Select value={homeTeamId} onValueChange={setHomeTeamId}><SelectTrigger><SelectValue placeholder="Pilih tim" /></SelectTrigger><SelectContent>{approvedTeams.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.teams?.name}</SelectItem>)}</SelectContent></Select><Label>Tamu</Label><Select value={awayTeamId} onValueChange={setAwayTeamId}><SelectTrigger><SelectValue placeholder="Pilih tim" /></SelectTrigger><SelectContent>{approvedTeams.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.teams?.name}</SelectItem>)}</SelectContent></Select><Label>Tanggal &amp; Jam</Label><Input type="datetime-local" value={matchDate} onChange={(event) => setMatchDate(event.target.value)} /><Label>Venue</Label><Input value={matchVenue} onChange={(event) => setMatchVenue(event.target.value)} /><Label>Babak Fase Gugur</Label><Select value={knockoutRound || "none"} onValueChange={(value) => setKnockoutRound(value === "none" ? "" : value)}><SelectTrigger><SelectValue placeholder="Bukan fase gugur" /></SelectTrigger><SelectContent><SelectItem value="none">Bukan Fase Gugur</SelectItem><SelectItem value="round_of_16">Babak 16 Besar</SelectItem><SelectItem value="quarterfinal">Perempat Final</SelectItem><SelectItem value="semifinal">Semifinal</SelectItem><SelectItem value="third_place">Perebutan Juara 3</SelectItem><SelectItem value="final">Final</SelectItem></SelectContent></Select>{knockoutRound ? <><Label>Urutan Bagan</Label><Input type="number" min={1} max={32} value={bracketOrder} onChange={(event) => setBracketOrder(event.target.value)} /></> : null}<Label>Wasit Utama</Label><Select value={refereeId} onValueChange={setRefereeId}><SelectTrigger><SelectValue placeholder="Pilih wasit terverifikasi" /></SelectTrigger><SelectContent>{verifiedReferees.data?.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.profiles?.full_name} · {row.registration_number}</SelectItem>)}</SelectContent></Select><Label>Asisten Wasit 1 (Opsional)</Label><Select value={ar1Id} onValueChange={setAr1Id}><SelectTrigger><SelectValue placeholder="Pilih asisten wasit" /></SelectTrigger><SelectContent>{verifiedReferees.data?.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.profiles?.full_name} · {row.registration_number}</SelectItem>)}</SelectContent></Select><Label>Asisten Wasit 2 (Opsional)</Label><Select value={ar2Id} onValueChange={setAr2Id}><SelectTrigger><SelectValue placeholder="Pilih asisten wasit" /></SelectTrigger><SelectContent>{verifiedReferees.data?.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.profiles?.full_name} · {row.registration_number}</SelectItem>)}</SelectContent></Select><Label>Official Keempat (Opsional)</Label><Select value={fourthOfficialId} onValueChange={setFourthOfficialId}><SelectTrigger><SelectValue placeholder="Pilih official keempat" /></SelectTrigger><SelectContent>{verifiedReferees.data?.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.profiles?.full_name} · {row.registration_number}</SelectItem>)}</SelectContent></Select><Label>Pengawas Pertandingan (Match Commissioner)</Label><Select value={commissionerId} onValueChange={setCommissionerId}><SelectTrigger><SelectValue placeholder="Pilih pengawas pertandingan" /></SelectTrigger><SelectContent>{verifiedReferees.data?.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.profiles?.full_name} · {row.registration_number}</SelectItem>)}</SelectContent></Select></div><DialogFooter><Button variant="outline" onClick={() => setScheduleOpen(false)}>Batal</Button><Button onClick={() => scheduleMutation.mutate()} disabled={scheduleMutation.isPending}>Jadwalkan</Button></DialogFooter></DialogContent></Dialog>
 
       <Dialog open={scoreOpen} onOpenChange={setScoreOpen}><DialogContent><DialogHeader><DialogTitle>Input Skor &amp; Selesai</DialogTitle></DialogHeader><div className="grid grid-cols-2 gap-3"><div><Label>Skor Tuan Rumah</Label><Input type="number" min={0} value={homeScore} onChange={(event) => setHomeScore(event.target.value)} /></div><div><Label>Skor Tamu</Label><Input type="number" min={0} value={awayScore} onChange={(event) => setAwayScore(event.target.value)} /></div></div><DialogFooter><Button variant="outline" onClick={() => setScoreOpen(false)}>Batal</Button><Button onClick={() => scoreMutation.mutate()}>Simpan Hasil</Button></DialogFooter></DialogContent></Dialog>
+
+      <Dialog open={bapOpen} onOpenChange={setBapOpen}><DialogContent className="max-h-[92vh] overflow-y-auto"><DialogHeader><DialogTitle>Laporan Pertandingan &amp; Berita Acara (BAP)</DialogTitle></DialogHeader><div className="grid gap-3"><div className="grid grid-cols-2 gap-3"><div><Label>Skor Tuan Rumah</Label><Input type="number" min={0} value={homeScore} onChange={(event) => setHomeScore(event.target.value)} /></div><div><Label>Skor Tamu</Label><Input type="number" min={0} value={awayScore} onChange={(event) => setAwayScore(event.target.value)} /></div></div><Label>Cuaca</Label><Select value={bapWeather} onValueChange={(value) => setBapWeather(value as WeatherCondition)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{(["Cerah","Mendung","Hujan Ringan","Hujan Lebat"] as const).map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select><Label>Kondisi Lapangan</Label><Select value={bapPitch} onValueChange={(value) => setBapPitch(value as PitchCondition)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{(["Sangat Baik","Baik","Cukup","Buruk / Becek"] as const).map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select><div><Label>Fair Play Tim Tuan Rumah: {bapHomeFairPlay}/10</Label><Slider className="mt-3" min={1} max={10} step={1} value={[bapHomeFairPlay]} onValueChange={(values) => setBapHomeFairPlay(values[0] ?? 1)} /></div><div><Label>Fair Play Tim Tamu: {bapAwayFairPlay}/10</Label><Slider className="mt-3" min={1} max={10} step={1} value={[bapAwayFairPlay]} onValueChange={(values) => setBapAwayFairPlay(values[0] ?? 1)} /></div><Label>Catatan Insiden Khusus</Label><Textarea value={bapIncidents} onChange={(event) => setBapIncidents(event.target.value)} /><Label>Catatan Wasit</Label><Textarea value={bapRefereeNotes} onChange={(event) => setBapRefereeNotes(event.target.value)} /><Label>Catatan Pengawas Pertandingan</Label><Textarea value={bapCommissionerNotes} onChange={(event) => setBapCommissionerNotes(event.target.value)} /></div><DialogFooter className="grid grid-cols-1 gap-2 sm:grid-cols-3"><Button variant="outline" onClick={() => void downloadBap().catch((error) => toast.error(error instanceof Error ? error.message : "PDF gagal dibuat."))}><FileDown className="mr-1 size-4" />Unduh PDF</Button><Button variant="outline" disabled={saveBapMutation.isPending} onClick={() => saveBapMutation.mutate()}>{saveBapMutation.isPending ? "Menyimpan..." : "Simpan Draf Laporan"}</Button><Button disabled={finalizeBapMutation.isPending} onClick={() => finalizeBapMutation.mutate()}>{finalizeBapMutation.isPending ? "Mengunci..." : "Sahkan &amp; Kunci Pertandingan"}</Button></DialogFooter></DialogContent></Dialog>
 
       <Dialog open={eventOpen} onOpenChange={setEventOpen}><DialogContent className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>Catat Peristiwa Laga</DialogTitle></DialogHeader><div className="grid gap-3"><Label>Tim</Label><Select value={eventTeamId} onValueChange={(value) => { setEventTeamId(value); setEventRosterId(""); }}><SelectTrigger><SelectValue placeholder="Pilih tim" /></SelectTrigger><SelectContent>{selectedMatch ? <><SelectItem value={selectedMatch.home_competition_team_id}>{selectedMatch.home_team_name}</SelectItem><SelectItem value={selectedMatch.away_competition_team_id}>{selectedMatch.away_team_name}</SelectItem></> : null}</SelectContent></Select><Label>Pemain Terlibat</Label><Select value={eventRosterId} onValueChange={setEventRosterId}><SelectTrigger><SelectValue placeholder="Pilih pemain (Nomor & Nama)" /></SelectTrigger><SelectContent>{eventTeamRoster.data?.map((player: any) => <SelectItem key={player.roster_id} value={player.roster_id}>#{player.jersey_number} {player.full_name} ({player.position})</SelectItem>)}</SelectContent></Select><Label>Jenis Peristiwa</Label><Select value={eventType} onValueChange={setEventType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="goal">Gol</SelectItem><SelectItem value="yellow_card">Kartu Kuning</SelectItem><SelectItem value="red_card">Kartu Merah</SelectItem><SelectItem value="substitution_in">Pergantian Masuk</SelectItem><SelectItem value="substitution_out">Pergantian Keluar</SelectItem></SelectContent></Select><Label>Menit</Label><Input type="number" min={1} max={150} value={eventMinute} onChange={(event) => setEventMinute(event.target.value)} /><Label>Catatan</Label><Textarea value={eventNotes} onChange={(event) => setEventNotes(event.target.value)} /><section className="space-y-2 border-t pt-3"><p className="text-sm font-semibold">Keputusan Kejadian Tercatat</p>{selectedMatchEvents.isPending ? <p className="text-xs text-muted-foreground">Memuat kejadian...</p> : selectedMatchEvents.data?.length ? selectedMatchEvents.data.map((matchEvent: any) => <div key={matchEvent.id} className="flex items-center justify-between rounded-lg border p-2 text-xs"><div><strong>{matchEvent.minute}'</strong> · #{matchEvent.jersey_number} {matchEvent.player_name} · {matchEvent.event_type}{matchEvent.notes ? ` (${matchEvent.notes})` : ""}</div><Button type="button" size="icon"
           className="h-7 w-7" variant="ghost" aria-label="Hapus kejadian" disabled={removeEventMutation.isPending} onClick={() => removeEventMutation.mutate(matchEvent.id)}><Trash2 className="size-4 text-destructive" /></Button></div>) : <p className="text-xs text-muted-foreground">Belum ada kejadian tercatat.</p>}</section></div><DialogFooter><Button variant="outline" onClick={() => setEventOpen(false)}>Batal</Button><Button onClick={() => eventMutation.mutate()} disabled={!eventTeamId || !eventRosterId}>Catat Peristiwa</Button></DialogFooter></DialogContent></Dialog>

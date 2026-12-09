@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { LockKeyhole, LogOut, ShieldCheck, ArrowRightLeft, Download, Award, Briefcase, GraduationCap, PlusCircle } from "lucide-react";
+import { LockKeyhole, LogOut, ShieldCheck, ArrowRightLeft, Download, Award, Briefcase, GraduationCap, PlusCircle, CalendarPlus } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/AppShell";
@@ -212,6 +212,16 @@ function Profile() {
         .order("issued_date", { ascending: false });
       if (error) throw error;
       return licenses ?? [];
+    },
+  });
+
+  const refereeAssignments = useQuery({
+    queryKey: ["my-referee-assigned-matches", data.userId],
+    enabled: Boolean(refereeProfile.data?.id),
+    queryFn: async () => {
+      const { data: matches, error } = await rpcClient.rpc("get_referee_assigned_matches");
+      if (error) throw error;
+      return (matches ?? []) as Array<{ match_id: string; match_number: number; round_name: string; match_date: string; venue: string | null; status: string; home_score: number | null; away_score: number | null; competition_name: string; home_team_name: string; away_team_name: string; my_role: string; report_status: string; report_number: string | null }>;
     },
   });
 
@@ -947,6 +957,36 @@ function Profile() {
             </div>
           )}
         </section>
+
+        {refereeProfile.data ? (
+          <section className="mt-5 space-y-3" aria-label="Jadwal tugas pertandingan saya">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-sm font-bold"><CalendarPlus className="size-4 text-primary" aria-hidden /> Jadwal Tugas Pertandingan Saya</h2>
+              {refereeAssignments.data?.length ? <Badge variant="outline">{refereeAssignments.data.length} tugas</Badge> : null}
+            </div>
+            {refereeAssignments.isPending ? (
+              <p className="text-xs text-muted-foreground">Memuat tugas pertandingan...</p>
+            ) : refereeAssignments.data?.length ? refereeAssignments.data.map((match) => (
+              <article key={match.match_id} className="rounded-lg border bg-card p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-bold">#{match.match_number} · {match.round_name}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{match.competition_name}</p>
+                  </div>
+                  <Badge variant={match.status === "completed" ? "default" : "secondary"} className="text-[10px]">{match.status}</Badge>
+                </div>
+                <p className="mt-3 text-center text-sm font-semibold">{match.home_team_name} {match.status === "completed" ? `${match.home_score ?? 0}-${match.away_score ?? 0}` : "vs"} {match.away_team_name}</p>
+                <p className="mt-1 text-center text-xs text-muted-foreground">{new Date(match.match_date).toLocaleString("id-ID")}{match.venue ? ` · ${match.venue}` : ""}</p>
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <Badge variant="outline" className="text-[10px]">{match.my_role}</Badge>
+                  <Button asChild size="sm" variant="outline"><Link to="/admin/kompetisi">Isi / Buka BAP Lapangan</Link></Button>
+                </div>
+              </article>
+            )) : (
+              <p className="rounded-lg border border-dashed p-4 text-xs text-muted-foreground">Belum ada pertandingan yang ditugaskan kepada perangkat ini.</p>
+            )}
+          </section>
+        ) : null}
 
         {data.footballId?.status === "active" ? (
           <section className="mt-5 space-y-3" aria-label="Pendaftaran ke tim">
