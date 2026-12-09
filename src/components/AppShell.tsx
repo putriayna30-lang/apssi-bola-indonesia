@@ -1,45 +1,107 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { ArrowLeft, Building2, IdCard, LogIn, UserRound } from "lucide-react";
+import {
+  ArrowLeft,
+  Building2,
+  GraduationCap,
+  IdCard,
+  LogOut,
+  Shield,
+  Trophy,
+  UserRound,
+} from "lucide-react";
 import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
-const tabs = [
+const mobileTabs = [
   { to: "/football-id", label: "ID Saya", icon: IdCard },
-  { to: "/klub", label: "Klub Saya", icon: Building2 },
-  { to: "/profil", label: "Akun Saya", icon: UserRound },
+  { to: "/klub", label: "Klub", icon: Building2 },
+  { to: "/kompetisi", label: "Turnamen", icon: Trophy },
+  { to: "/profil", label: "Akun", icon: UserRound },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useLocation().pathname;
   const isAdminPortal = pathname.startsWith("/admin");
-  const isPublicRoute = ["/", "/auth", "/verifikasi", "/organisasi", "/kompetisi"].includes(pathname);
+  const isPublicLanding = pathname === "/";
+  const isAuthPage = pathname === "/auth";
 
-  if (isPublicRoute) {
+  const { data: userRoles = [] } = useQuery({
+    queryKey: ["app-shell-user-roles"],
+    queryFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return [];
+      const { data } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+      return (data ?? []).map((row) => row.role);
+    },
+    staleTime: 60_000,
+  });
+
+  const hasAdminAccess = userRoles.some((role: string) =>
+    ["platform_super_admin", "pssi_provincial_admin", "pssi_regional_admin", "apssi_provincial_admin", "apssi_regional_admin"].includes(role)
+  );
+
+  if (isPublicLanding || isAuthPage) {
     return (
       <div className="flex min-h-dvh w-full flex-col bg-background">
-        <main className="flex-1 w-full">{children}</main>
+        <main className="w-full flex-1">{children}</main>
       </div>
     );
   }
 
-  const containerClass = isAdminPortal ? "max-w-7xl" : "max-w-md";
-
   return (
-    <div className={`mx-auto flex min-h-dvh w-full flex-col bg-background ${containerClass}`}>
-      <main className={isAdminPortal ? "flex-1" : "flex-1 pb-24"}>{children}</main>
+    <div className="flex min-h-dvh w-full flex-col bg-background">
+      <header className="sticky top-0 z-40 hidden border-b border-border/80 bg-card/95 backdrop-blur md:block">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
+          <Link to="/" className="flex items-center gap-3 transition-opacity hover:opacity-90">
+            <div className="flex items-center gap-2">
+              <img src="/images/logo_pssi.png" alt="PSSI" className="h-8 w-auto object-contain" />
+              <div className="h-5 w-px bg-border" />
+              <img src="/images/logo_apssi.png" alt="APSSI" className="h-8 w-auto object-contain" />
+            </div>
+            <div>
+              <span className="text-sm font-extrabold tracking-tight text-foreground">APSSI-BolaID</span>
+              <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">SULSEL</span>
+            </div>
+          </Link>
+
+          <nav className="flex items-center gap-1 text-sm font-medium">
+            <Link to="/football-id" className="flex items-center gap-2 rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:text-primary">
+              <IdCard className="size-4" /> <span>Football ID</span>
+            </Link>
+            <Link to="/klub" className="flex items-center gap-2 rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:text-primary">
+              <Building2 className="size-4" /> <span>Portal Klub</span>
+            </Link>
+            <Link to="/kompetisi" className="flex items-center gap-2 rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:text-primary">
+              <Trophy className="size-4" /> <span>Kompetisi</span>
+            </Link>
+            <Link to="/organisasi" className="flex items-center gap-2 rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[status=active]:bg-primary/10 data-[status=active]:text-primary">
+              <GraduationCap className="size-4" /> <span>Pelatih &amp; SSB</span>
+            </Link>
+            {hasAdminAccess ? (
+              <Link to="/admin" className="flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 font-bold text-primary transition-colors hover:bg-primary/20 data-[status=active]:bg-primary data-[status=active]:text-primary-foreground">
+                <Shield className="size-4" /> <span>Command Center</span>
+              </Link>
+            ) : null}
+          </nav>
+
+          <Link to="/profil" className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-sm transition hover:bg-muted">
+            <UserRound className="size-3.5 text-primary" /> <span>Akun Saya</span>
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+        <div className="w-full pb-20 md:pb-6">{children}</div>
+      </main>
+
       {!isAdminPortal ? (
-        <nav
-          aria-label="Navigasi utama"
-          className={`fixed inset-x-0 bottom-0 z-40 mx-auto w-full border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur ${containerClass}`}
-        >
-          <ul className="grid grid-cols-3">
-            {tabs.map(({ to, label, icon: Icon }) => (
+        <nav aria-label="Navigasi utama seluler" className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full border-t border-border/80 bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+          <ul className="grid grid-cols-4">
+            {mobileTabs.map(({ to, label, icon: Icon }) => (
               <li key={to}>
-                <Link
-                  to={to}
-                  className="flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground data-[status=active]:text-accent"
-                >
-                  <Icon className="size-5" aria-hidden />
-                  {label}
+                <Link to={to} className="flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground data-[status=active]:font-bold data-[status=active]:text-primary">
+                  <Icon className="size-5" aria-hidden /> {label}
                 </Link>
               </li>
             ))}
@@ -52,17 +114,22 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 export function PageHeader({ title, subtitle, backTo = "/" }: { title: string; subtitle?: string; backTo?: string }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-border/80 bg-background/95 px-4 py-3 backdrop-blur sm:px-6">
-      <div className="mx-auto flex max-w-6xl items-center justify-between">
+    <header className="sticky top-0 z-30 mb-6 -mx-4 -mt-4 border-b border-border/80 bg-background/95 px-4 py-3.5 backdrop-blur sm:-mx-6 sm:-mt-6 sm:px-6 lg:-mx-8 lg:-mt-6 lg:px-8">
+      <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link to={backTo} className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-muted" title="Kembali">
+          <Link to={backTo} className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-foreground transition hover:bg-muted" title="Kembali">
             <ArrowLeft className="size-4" />
           </Link>
-          <div><h1 className="text-base font-bold text-foreground sm:text-lg">{title}</h1>{subtitle ? <p className="text-xs text-muted-foreground">{subtitle}</p> : null}</div>
+          <div>
+            <h1 className="text-base font-bold text-foreground sm:text-xl">{title}</h1>
+            {subtitle ? <p className="text-xs text-muted-foreground sm:text-sm">{subtitle}</p> : null}
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Link to="/" className="hidden text-xs font-semibold text-muted-foreground hover:text-foreground sm:inline-block">Beranda</Link>
-          <Link to="/auth" className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-sm hover:bg-primary/90"><LogIn className="size-3.5" /><span>Masuk / Akun</span></Link>
+          <Link to="/profil" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-bold text-foreground hover:bg-muted">
+            <UserRound className="size-3.5 text-primary" /> <span className="hidden sm:inline">Profil</span>
+          </Link>
         </div>
       </div>
     </header>

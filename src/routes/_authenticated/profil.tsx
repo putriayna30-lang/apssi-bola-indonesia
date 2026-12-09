@@ -519,8 +519,9 @@ function Profile() {
   return (
     <div>
       <PageHeader title="Akun Saya" subtitle={data.email} />
+      <div className="lg:grid lg:grid-cols-12 lg:gap-8">
       <form
-        className="space-y-4 px-5 pt-5"
+        className="space-y-4 px-5 pt-5 lg:col-span-5"
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate();
@@ -583,7 +584,7 @@ function Profile() {
         </Button>
       </form>
 
-      <div className="px-5 pt-8">
+      <div className="px-5 pt-8 lg:col-span-7">
         <Link to="/verifikasi-identitas" className="flex min-h-12 items-center justify-between rounded-xl border bg-card px-4 text-sm font-semibold text-foreground">
           Verifikasi identitas <span aria-hidden className="text-accent">→</span>
         </Link>
@@ -911,6 +912,7 @@ function Profile() {
         <Button variant="outline" className="mt-8 h-12 w-full gap-2 bg-card text-destructive" onClick={() => void signOut()}>
           <LogOut className="size-4" aria-hidden /> Keluar
         </Button>
+      </div>
       </div>
 
       <Dialog open={coachCardOpen} onOpenChange={setCoachCardOpen}>

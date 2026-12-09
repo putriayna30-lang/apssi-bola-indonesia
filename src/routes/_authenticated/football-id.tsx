@@ -6,6 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/AppShell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DigitalFootballCard, DigitalFootballCardPrintPreview } from "@/components/card/DigitalFootballCard";
@@ -207,33 +208,59 @@ function MyId() {
           </div>
         ) : fid ? (
           <div className="space-y-4">
-            <DigitalFootballCard
-              fullName={data.profile?.full_name || "Lengkapi nama Anda"}
-              avatarUrl={data.profile?.avatar_url ?? null}
-              code={fid.code}
-              status={cardStatus}
-              issuedAt={fid.issued_at}
-              verifiedAt={data.identityVerification?.verified_at ?? null}
-              organizationNames={organizationNames}
-              dynamicVerificationUrl={dynamicVerificationUrl}
-              staticVerificationUrl={staticVerificationUrl}
-              expiresIn={token?.expires_in ?? 0}
-            />
-            <section className="rounded-xl border bg-card p-4" aria-label="Aksi cepat kartu digital">
-              <h2 className="text-sm font-bold">Aksi Cepat Kartu Digital</h2>
-              <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                <Button type="button" variant="outline" className="min-h-11 gap-2" onClick={() => void copyAthleteData()}>
-                  <Copy className="size-4" aria-hidden /> Salin Data Atlet/ID
-                </Button>
-                <Button asChild variant="outline" className="min-h-11 gap-2">
-                  <Link to="/kompetisi"><ChevronRight className="size-4" aria-hidden /> Akses Turnamen Terbuka</Link>
-                </Button>
-                <Button type="button" className="min-h-11 gap-2" disabled={exportingPdf} onClick={() => void exportPdf()}>
-                  {exportingPdf ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" aria-hidden />}
-                  {exportingPdf ? "Menyiapkan PDF..." : "Unduh KTA PDF CR-80"}
-                </Button>
+            <div className="items-start lg:grid lg:grid-cols-12 lg:gap-8">
+              <div className="flex flex-col items-center gap-4 lg:col-span-5">
+                <div className="w-full max-w-sm">
+                  <DigitalFootballCard
+                    fullName={data.profile?.full_name || "Lengkapi nama Anda"}
+                    avatarUrl={data.profile?.avatar_url ?? null}
+                    code={fid.code}
+                    status={cardStatus}
+                    issuedAt={fid.issued_at}
+                    verifiedAt={data.identityVerification?.verified_at ?? null}
+                    organizationNames={organizationNames}
+                    dynamicVerificationUrl={dynamicVerificationUrl}
+                    staticVerificationUrl={staticVerificationUrl}
+                    expiresIn={token?.expires_in ?? 0}
+                  />
+                </div>
+                <p className="text-center text-xs text-muted-foreground">Sentuh atau arahkan kursor ke kartu untuk melihat efek 3D hologram resmi PSSI-APSSI.</p>
               </div>
-            </section>
+
+              <div className="mt-6 space-y-4 lg:col-span-7 lg:mt-0">
+                <section className="space-y-4 rounded-2xl border border-border/80 bg-card p-5 shadow-sm" aria-label="Informasi Football ID">
+                  <div className="flex items-center justify-between border-b pb-3">
+                    <div>
+                      <span className="block text-xs text-muted-foreground">Nomor Football ID Resmi</span>
+                      <p className="font-mono text-lg font-extrabold text-foreground">{fid.code}</p>
+                    </div>
+                    <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 font-bold text-emerald-600">Terverifikasi PSSI-APSSI</Badge>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-xs sm:text-sm">
+                    <div><span className="block text-xs text-muted-foreground">Nama Lengkap</span><span className="font-semibold text-foreground">{data.profile?.full_name || "Belum diisi"}</span></div>
+                    <div><span className="block text-xs text-muted-foreground">Wilayah Registrasi</span><span className="font-semibold text-foreground">{data.profile?.regency || "Sulawesi Selatan"}</span></div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 pt-2 sm:grid-cols-2">
+                    <Button type="button" variant="outline" className="w-full justify-center gap-2 text-xs font-semibold" onClick={() => void copyAthleteData()}>
+                      <Copy className="size-3.5 text-primary" aria-hidden /> Salin Data Pendaftaran Tim
+                    </Button>
+                    <Button type="button" className="w-full justify-center gap-2 text-xs font-bold" disabled={exportingPdf} onClick={() => void exportPdf()}>
+                      {exportingPdf ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : <Download className="size-3.5" aria-hidden />}
+                      {exportingPdf ? "Memproses KTA..." : "Unduh KTA PDF (CR-80)"}
+                    </Button>
+                  </div>
+                </section>
+
+                <section className="space-y-3 rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
+                  <h3 className="text-sm font-bold text-foreground">Afiliasi Klub &amp; Skuad</h3>
+                  <p className="text-xs text-muted-foreground">Football ID Anda telah terintegrasi dengan basis data kompetisi resmi usia dini Sulawesi Selatan.</p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Button asChild variant="secondary" size="sm"><Link to="/organisasi">Daftar ke SSB / Klub Terdekat</Link></Button>
+                    <Button asChild variant="outline" size="sm"><Link to="/kompetisi">Jelajahi Turnamen Terbuka</Link></Button>
+                  </div>
+                </section>
+              </div>
+            </div>
             {tokenQuery.isError ? (
               <Alert variant="destructive"><AlertTitle>QR live belum dapat dimuat</AlertTitle><AlertDescription>Periksa koneksi, lalu segarkan QR. Jangan gunakan tangkapan layar untuk verifikasi pertandingan.</AlertDescription></Alert>
             ) : null}

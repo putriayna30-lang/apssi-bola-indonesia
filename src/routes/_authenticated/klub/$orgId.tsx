@@ -818,8 +818,9 @@ function ClubOrganizationPortal() {
         </div>
 
         {portalTab === "roster" ? (
-          <>
-        <div className="flex gap-2 overflow-x-auto border-b pb-3" role="tablist" aria-label="Status registrasi">
+          <div className="md:grid md:grid-cols-12 md:gap-6">
+        <aside className="space-y-3 md:col-span-4">
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar border-b" role="tablist" aria-label="Status registrasi">
           {(["pending", "approved", "rejected", "released"] as const).map((value) => (
             <Button key={value} type="button" size="sm" variant={status === value ? "default" : "outline"} role="tab" aria-selected={status === value} onClick={() => updateSearch({ status: value })}>
               {value === "pending" ? "Antrean" : value === "approved" ? "Disetujui" : value === "rejected" ? "Ditolak" : "Dilepas"}
@@ -871,7 +872,9 @@ function ClubOrganizationPortal() {
             })}
           </section>
         ) : null}
+        </aside>
 
+        <div className="mt-4 md:col-span-8 md:mt-0">
         {queue.isPending ? (
           <p className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" aria-hidden /> Memuat antrean...</p>
         ) : queue.isError ? (
@@ -931,7 +934,8 @@ function ClubOrganizationPortal() {
             ))}
           </ul>
         )}
-          </>
+        </div>
+          </div>
         ) : portalTab === "transfers" ? (
           <section className="space-y-4" aria-label="Transfer dan peminjaman pemain">
             <div className="flex flex-wrap items-center justify-between gap-3">
