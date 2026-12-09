@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/AppShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -15,6 +16,7 @@ import { buildMatchDspPrintPayload, formatMatchEvent, formatMatchFormat, formatM
 import { exportMatchDspOfficialPdf } from "@/lib/dsp-pdf-export";
 import { toast } from "sonner";
 import { KnockoutBracket, type BracketMatch } from "@/components/competition/KnockoutBracket";
+import { useDebounce } from "@/hooks/use-debounce";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
@@ -41,6 +43,8 @@ function MatchCenter() {
   const [selectedCompetitionId, setSelectedCompetitionId] = useState(search.competitionId ?? "");
   const [selectedMatchId, setSelectedMatchId] = useState(search.matchId ?? "");
   const [detailOpen, setDetailOpen] = useState(Boolean(search.matchId));
+  const [matchFilterText, setMatchFilterText] = useState("");
+  const debouncedMatchFilter = useDebounce(matchFilterText, 300);
 
   const competitions = useQuery({
     queryKey: ["public-competitions"],
@@ -106,6 +110,14 @@ function MatchCenter() {
   });
 
   const groupedStandings = useMemo(() => groupStandingsByGroup(standings.data ?? []), [standings.data]);
+  const filteredMatches = useMemo(() => {
+    const needle = debouncedMatchFilter.trim().toLocaleLowerCase("id-ID");
+    if (!needle) return matches.data ?? [];
+    return (matches.data ?? []).filter((match: any) =>
+      [match.home_team_name, match.away_team_name, match.round_name, match.venue]
+        .some((value) => String(value ?? "").toLocaleLowerCase("id-ID").includes(needle))
+    );
+  }, [matches.data, debouncedMatchFilter]);
   const selectedCompetition = competitions.data?.find((row: any) => row.id === activeCompetitionId);
   const category = Array.isArray(selectedCompetition?.age_categories) ? selectedCompetition.age_categories[0] : selectedCompetition?.age_categories;
 
@@ -127,7 +139,14 @@ function MatchCenter() {
         <Tabs defaultValue="matches" className="w-full">
           <TabsList className="grid w-full grid-cols-4"><TabsTrigger value="matches">Jadwal &amp; Hasil</TabsTrigger><TabsTrigger value="standings">Klasemen</TabsTrigger><TabsTrigger value="scorers">Top Scorer</TabsTrigger><TabsTrigger value="bracket">Bagan Gugur</TabsTrigger></TabsList>
           <TabsContent value="matches" className="mt-4 space-y-3">
-            {matches.isPending ? <p className="py-10 text-center text-sm text-muted-foreground">Memuat jadwal laga...</p> : matches.isError ? <p className="rounded-lg border border-destructive/20 p-4 text-sm text-destructive">Jadwal pertandingan belum tersedia.</p> : matches.data?.length ? matches.data.map((match: any) => (
+            <Input
+              value={matchFilterText}
+              onChange={(event) => setMatchFilterText(event.target.value)}
+              placeholder="Cari nama tim, babak, atau venue"
+              aria-label="Cari pertandingan"
+              className="h-11"
+            />
+            {matches.isPending ? <p className="py-10 text-center text-sm text-muted-foreground">Memuat jadwal laga...</p> : matches.isError ? <p className="rounded-lg border border-destructive/20 p-4 text-sm text-destructive">Jadwal pertandingan belum tersedia.</p> : filteredMatches.length ? filteredMatches.map((match: any) => (
               <article key={match.match_id} className="rounded-lg border bg-card p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div><Badge variant="outline" className="text-[10px]">{match.round_name}</Badge><p className="mt-2 text-xs text-muted-foreground"><CalendarDays className="mr-1 inline size-3" />{new Date(match.match_date).toLocaleString("id-ID", { dateStyle:"medium", timeStyle:"short" })}</p></div>
@@ -137,7 +156,7 @@ function MatchCenter() {
                 {match.venue ? <p className="mt-3 text-center text-xs text-muted-foreground">Venue: {match.venue}</p> : null}
                 <Button type="button" size="sm" variant="outline" className="mt-3 w-full" onClick={() => { setSelectedMatchId(match.match_id); setDetailOpen(true); }}>Detail Laga (DSP)</Button>
               </article>
-            )) : <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Belum ada jadwal pertandingan.</div>}
+            )) : <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{matches.data?.length ? "Pertandingan tidak ditemukan." : "Belum ada jadwal pertandingan."}</div>}
           </TabsContent>
           <TabsContent value="standings" className="mt-4">
             {standings.isPending ? <p className="py-10 text-center text-sm text-muted-foreground">Memuat klasemen...</p> : Object.keys(groupedStandings).length ? Object.entries(groupedStandings).map(([groupTitle, rows]) => (

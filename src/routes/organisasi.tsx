@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCoachLicenseLabel } from "@/lib/coach-management";
+import { useDebounce } from "@/hooks/use-debounce";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
@@ -65,14 +66,15 @@ function Orgs() {
   const [coachRegencyFilter, setCoachRegencyFilter] = useState("all");
   const [coachLicenseFilter, setCoachLicenseFilter] = useState("all");
   const [coachSearch, setCoachSearch] = useState("");
+  const debouncedCoachSearch = useDebounce(coachSearch, 350);
 
   const publicCoaches = useQuery({
-    queryKey: ["public-coaches-directory", coachRegencyFilter, coachLicenseFilter, coachSearch],
+    queryKey: ["public-coaches-directory", coachRegencyFilter, coachLicenseFilter, debouncedCoachSearch],
     queryFn: async () => {
       const { data: coaches, error } = await rpcClient.rpc("get_public_coaches_directory", {
         _regency: coachRegencyFilter === "all" ? null : coachRegencyFilter,
         _license_level: coachLicenseFilter === "all" ? null : coachLicenseFilter,
-        _search: coachSearch.trim() || null,
+        _search: debouncedCoachSearch.trim() || null,
         _limit: 50,
       });
       if (error) throw error;

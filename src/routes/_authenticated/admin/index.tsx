@@ -36,7 +36,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { myIdentityQuery } from "@/lib/me";
 import { fetchEcosystemMetrics, fetchRecentAuditLogs, fetchRecentDataAccessLogs, DEFAULT_APP_SETTINGS, validateSettingsInput, type EcosystemMetrics, type AppSystemSettings } from "@/lib/superadmin-dashboard";
-import { fetchMyRegionalBranchDashboard, fetchRegionalBranchesSummary, grantAdminMandate, revokeAdminMandate, ADMIN_ROLE_LABELS, type AdminRoleType, type RegionalBranchDashboardData, type RegionalBranchSummary } from "@/lib/governance-mandates";
+import { fetchMyRegionalBranchDashboard, fetchRegionalBranchesSummary, getMandateDocumentSignedUrl, grantAdminMandate, revokeAdminMandate, uploadMandateDocument, ADMIN_ROLE_LABELS, type AdminRoleType, type RegionalBranchDashboardData, type RegionalBranchSummary } from "@/lib/governance-mandates";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
@@ -75,6 +75,7 @@ function SuperAdminCommandCenter() {
   const [grantSkDate, setGrantSkDate] = useState("2026-12-09");
   const [grantEndDate, setGrantEndDate] = useState("");
   const [grantDocumentUrl, setGrantDocumentUrl] = useState("");
+  const [grantFile, setGrantFile] = useState<File | null>(null);
   const [grantNotes, setGrantNotes] = useState("");
 
   useEffect(() => {
@@ -105,6 +106,9 @@ function SuperAdminCommandCenter() {
   async function handleGrant(event: FormEvent) {
     event.preventDefault();
     try {
+      const skDocumentUrl = grantFile
+        ? await uploadMandateDocument(grantFile)
+        : grantDocumentUrl || null;
       await grantAdminMandate({
         userId: grantUserId,
         organizationId: grantOrganizationId,
@@ -113,11 +117,12 @@ function SuperAdminCommandCenter() {
         skNumber: grantSkNumber,
         skDate: grantSkDate,
         endDate: grantEndDate || null,
-        skDocumentUrl: grantDocumentUrl || null,
+        skDocumentUrl,
         notes: grantNotes || null,
       });
       toast.success("Mandat kepengurusan berhasil diterbitkan.");
       setGrantOpen(false);
+      setGrantFile(null);
       await refreshMandates();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Gagal menerbitkan mandat.");
@@ -217,7 +222,7 @@ function SuperAdminCommandCenter() {
         )}
       </div>
 
-      <Dialog open={grantOpen} onOpenChange={setGrantOpen}><DialogContent className="max-h-[92dvh] overflow-y-auto"><DialogHeader><DialogTitle>Terbitkan Mandat SK Pengurus</DialogTitle><DialogDescription>Pengangkatan resmi menggunakan hierarki PSSI/APSSI dan SK pelantikan.</DialogDescription></DialogHeader><form onSubmit={handleGrant} className="space-y-3"><SettingInput label="User ID Penerima" value={grantUserId} onChange={setGrantUserId} /><SettingInput label="Organization ID" value={grantOrganizationId} onChange={setGrantOrganizationId} /><div className="space-y-1.5"><Label>Peran</Label><Select value={grantRole} onValueChange={(value) => setGrantRole(value as AdminRoleType)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{Object.entries(ADMIN_ROLE_LABELS).map(([role, label]) => <SelectItem key={role} value={role}>{label}</SelectItem>)}</SelectContent></Select></div><SettingInput label="Jabatan" value={grantPosition} onChange={setGrantPosition} /><SettingInput label="Nomor SK" value={grantSkNumber} onChange={setGrantSkNumber} /><SettingInput label="Tanggal SK" type="date" value={grantSkDate} onChange={setGrantSkDate} /><SettingInput label="Tanggal Selesai (kosong = 4 tahun)" type="date" value={grantEndDate} onChange={setGrantEndDate} /><SettingInput label="URL Dokumen SK" value={grantDocumentUrl} onChange={setGrantDocumentUrl} /><div className="space-y-1.5"><Label>Catatan</Label><Textarea value={grantNotes} onChange={(event) => setGrantNotes(event.target.value)} /></div><DialogFooter><Button type="button" variant="outline" onClick={() => setGrantOpen(false)}>Batal</Button><Button type="submit">Terbitkan Mandat</Button></DialogFooter></form></DialogContent></Dialog>
+      <Dialog open={grantOpen} onOpenChange={setGrantOpen}><DialogContent className="max-h-[92dvh] overflow-y-auto"><DialogHeader><DialogTitle>Terbitkan Mandat SK Pengurus</DialogTitle><DialogDescription>Pengangkatan resmi menggunakan hierarki PSSI/APSSI dan SK pelantikan.</DialogDescription></DialogHeader><form onSubmit={handleGrant} className="space-y-3"><SettingInput label="User ID Penerima" value={grantUserId} onChange={setGrantUserId} /><SettingInput label="Organization ID" value={grantOrganizationId} onChange={setGrantOrganizationId} /><div className="space-y-1.5"><Label>Peran</Label><Select value={grantRole} onValueChange={(value) => setGrantRole(value as AdminRoleType)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{Object.entries(ADMIN_ROLE_LABELS).map(([role, label]) => <SelectItem key={role} value={role}>{label}</SelectItem>)}</SelectContent></Select></div><SettingInput label="Jabatan" value={grantPosition} onChange={setGrantPosition} /><SettingInput label="Nomor SK" value={grantSkNumber} onChange={setGrantSkNumber} /><SettingInput label="Tanggal SK" type="date" value={grantSkDate} onChange={setGrantSkDate} /><SettingInput label="Tanggal Selesai (kosong = 4 tahun)" type="date" value={grantEndDate} onChange={setGrantEndDate} /><div className="space-y-1.5"><Label htmlFor="grant-document">Unggah Berkas SK</Label><Input id="grant-document" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(event) => setGrantFile(event.target.files?.[0] ?? null)} /><p className="text-xs text-muted-foreground">PDF, JPG, atau PNG maksimal 5 MB.</p></div><SettingInput label="URL Dokumen SK (alternatif)" value={grantDocumentUrl} onChange={setGrantDocumentUrl} /><div className="space-y-1.5"><Label>Catatan</Label><Textarea value={grantNotes} onChange={(event) => setGrantNotes(event.target.value)} /></div><DialogFooter><Button type="button" variant="outline" onClick={() => setGrantOpen(false)}>Batal</Button><Button type="submit">Terbitkan Mandat</Button></DialogFooter></form></DialogContent></Dialog>
 
       <Dialog open={revokeOpen} onOpenChange={setRevokeOpen}><DialogContent><DialogHeader><DialogTitle>Cabut Mandat Pengurus</DialogTitle><DialogDescription>Alasan pencabutan wajib dicatat untuk audit UU PDP.</DialogDescription></DialogHeader><div className="space-y-2"><Label htmlFor="revoke-reason">Alasan Pencabutan</Label><Textarea id="revoke-reason" value={revokeReason} onChange={(event) => setRevokeReason(event.target.value)} placeholder="Minimal 5 karakter" /></div><DialogFooter><Button variant="outline" onClick={() => setRevokeOpen(false)}>Batal</Button><Button variant="destructive" onClick={() => void handleRevoke()}>Cabut Mandat</Button></DialogFooter></DialogContent></Dialog>
     </div>
@@ -268,7 +273,7 @@ function RegionalBranchPortal({ data, isPending, error }: { data: RegionalBranch
             <div><p className="text-xs text-muted-foreground">Nomor SK Penetapan</p><p className="mt-1 text-sm font-semibold">{branch.sk_number}</p></div>
             <div><p className="text-xs text-muted-foreground">Tanggal SK</p><p className="mt-1 text-sm font-semibold">{dateLabel(branch.sk_date)}</p></div>
             <div><p className="text-xs text-muted-foreground">Masa Bakti</p><p className="mt-1 text-sm font-semibold">{dateLabel(branch.start_date)} – {dateLabel(branch.end_date)}</p></div>
-            {branch.sk_document_url ? <div className="sm:col-span-2 lg:col-span-4"><a className="text-sm font-semibold text-primary underline-offset-4 hover:underline" href={branch.sk_document_url} target="_blank" rel="noreferrer">Buka Berkas SK Resmi</a></div> : null}
+            {branch.sk_document_url ? <div className="sm:col-span-2 lg:col-span-4"><Button type="button" variant="link" className="h-auto p-0 text-sm font-semibold" onClick={async () => { const signedUrl = await getMandateDocumentSignedUrl(branch.sk_document_url!); if (signedUrl) window.open(signedUrl, "_blank", "noopener,noreferrer"); else toast.error("Berkas SK tidak dapat dibuka."); }}>Buka Berkas SK Resmi</Button></div> : null}
           </CardContent>
         </Card>
 

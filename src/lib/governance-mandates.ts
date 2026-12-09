@@ -70,6 +70,39 @@ export const ADMIN_ROLE_LABELS: Record<AdminRoleType, string> = {
   apssi_regional_admin: "Pengurus DPC APSSI Kab/Kota",
 };
 
+export async function uploadMandateDocument(file: File, regencyCode?: string): Promise<string> {
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error("Ukuran berkas SK maksimal 5 MB.");
+  }
+  const allowedTypes = ["application/pdf", "image/jpeg", "image/png"];
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error("Format berkas SK harus berupa PDF, JPG, atau PNG.");
+  }
+  const cleanName = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
+  const prefix = regencyCode ? `${regencyCode}/` : "";
+  const storagePath = `mandates/${prefix}${Date.now()}_${cleanName}`;
+
+  const { error } = await supabase.storage
+    .from("mandate-documents")
+    .upload(storagePath, file, { cacheControl: "3600", upsert: false });
+
+  if (error) throw error;
+  return storagePath;
+}
+
+export async function getMandateDocumentSignedUrl(pathOrUrl: string): Promise<string> {
+  if (!pathOrUrl) return "";
+  if (pathOrUrl.startsWith("http://") || pathOrUrl.startsWith("https://")) {
+    return pathOrUrl;
+  }
+  const { data, error } = await supabase.storage
+    .from("mandate-documents")
+    .createSignedUrl(pathOrUrl, 60);
+
+  if (error || !data?.signedUrl) return "";
+  return data.signedUrl;
+}
+
 export function validateSkNumber(sk: string): boolean {
   return typeof sk === "string" && sk.trim().length >= 4;
 }
