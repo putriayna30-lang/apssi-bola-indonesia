@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { buildMatchDspPrintPayload, formatMatchEvent, formatMatchFormat, formatMatchStatus, groupStandingsByGroup } from "@/lib/competition-management";
 import { exportMatchDspOfficialPdf } from "@/lib/dsp-pdf-export";
 import { toast } from "sonner";
+import { KnockoutBracket, type BracketMatch } from "@/components/competition/KnockoutBracket";
 
 const rpcClient = supabase as unknown as SupabaseClient;
 
@@ -66,6 +67,16 @@ function MatchCenter() {
       return data ?? [] as any[];
     },
   });
+  const bracketQuery = useQuery({
+    queryKey: ["public-competition-bracket", activeCompetitionId],
+    enabled: Boolean(activeCompetitionId),
+    queryFn: async () => {
+      const { data, error } = await rpcClient.rpc("get_competition_bracket", { _competition_id: activeCompetitionId });
+      if (error) throw error;
+      return (data ?? []) as BracketMatch[];
+    },
+  });
+
   const standings = useQuery({
     queryKey: ["public-competition-standings", activeCompetitionId],
     enabled: Boolean(activeCompetitionId),
@@ -114,7 +125,7 @@ function MatchCenter() {
         </section>
 
         <Tabs defaultValue="matches" className="w-full">
-          <TabsList className="grid w-full grid-cols-3"><TabsTrigger value="matches">Jadwal & Hasil</TabsTrigger><TabsTrigger value="standings">Klasemen</TabsTrigger><TabsTrigger value="scorers">Top Scorer</TabsTrigger></TabsList>
+          <TabsList className="grid w-full grid-cols-4"><TabsTrigger value="matches">Jadwal &amp; Hasil</TabsTrigger><TabsTrigger value="standings">Klasemen</TabsTrigger><TabsTrigger value="scorers">Top Scorer</TabsTrigger><TabsTrigger value="bracket">Bagan Gugur</TabsTrigger></TabsList>
           <TabsContent value="matches" className="mt-4 space-y-3">
             {matches.isPending ? <p className="py-10 text-center text-sm text-muted-foreground">Memuat jadwal laga...</p> : matches.isError ? <p className="rounded-lg border border-destructive/20 p-4 text-sm text-destructive">Jadwal pertandingan belum tersedia.</p> : matches.data?.length ? matches.data.map((match: any) => (
               <article key={match.match_id} className="rounded-lg border bg-card p-4">
@@ -135,6 +146,9 @@ function MatchCenter() {
                 <div className="overflow-x-auto rounded-lg border bg-card"><Table><TableHeader><TableRow><TableHead className="w-10">#</TableHead><TableHead>Klub</TableHead><TableHead className="text-center">P</TableHead><TableHead className="text-center">W</TableHead><TableHead className="text-center">D</TableHead><TableHead className="text-center">L</TableHead><TableHead className="text-center">GF</TableHead><TableHead className="text-center">GA</TableHead><TableHead className="text-center">GD</TableHead><TableHead className="text-center font-bold">Pts</TableHead></TableRow></TableHeader><TableBody>{rows.map((row: any, index: number) => <TableRow key={row.competition_team_id}><TableCell className="font-semibold text-muted-foreground">{index + 1}</TableCell><TableCell><p className="font-semibold">{row.team_name}</p><p className="text-[10px] text-muted-foreground">{row.org_name}</p></TableCell><TableCell className="text-center">{row.played}</TableCell><TableCell className="text-center">{row.won}</TableCell><TableCell className="text-center">{row.drawn}</TableCell><TableCell className="text-center">{row.lost}</TableCell><TableCell className="text-center">{row.goals_for}</TableCell><TableCell className="text-center">{row.goals_against}</TableCell><TableCell className="text-center font-medium">{row.goal_difference > 0 ? `+${row.goal_difference}` : row.goal_difference}</TableCell><TableCell className="text-center font-bold text-primary">{row.points}</TableCell></TableRow>)}</TableBody></Table></div>
               </section>
             )) : <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Klasemen belum tersedia.</div>}
+          </TabsContent>
+          <TabsContent value="bracket" className="mt-4">
+            {bracketQuery.isPending ? <p className="py-10 text-center text-sm text-muted-foreground">Memuat bagan fase gugur...</p> : <KnockoutBracket bracketMatches={bracketQuery.data ?? []} onSelectMatch={(matchId) => { setSelectedMatchId(matchId); setDetailOpen(true); }} />}
           </TabsContent>
           <TabsContent value="scorers" className="mt-4">
             {topScorers.isPending ? <p className="py-10 text-center text-sm text-muted-foreground">Memuat pencetak gol...</p> : topScorers.data?.length ? (

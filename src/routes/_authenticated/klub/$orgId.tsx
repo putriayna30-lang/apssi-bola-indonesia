@@ -348,6 +348,18 @@ function ClubOrganizationPortal() {
   const clubCompetitionMatches = useQuery(competitionMatchesQuery(selectedMatchDspRow?.competition_id ?? ""));
   const dspVerifiedRoster = useQuery(teamRosterQuery(selectedCompetitionTeamRegistrationId));
   const selectedMatchDetail = useQuery(matchDetailDspQuery(selectedMatchId));
+  const teamDisciplinary = useQuery({
+    queryKey: ["team-disciplinary-status", selectedMatchId, selectedCompetitionTeamRegistrationId],
+    enabled: Boolean(selectedMatchId && selectedCompetitionTeamRegistrationId),
+    queryFn: async () => {
+      const { data, error } = await rpcClient.rpc("get_team_disciplinary_status", {
+        _match_id: selectedMatchId,
+        _competition_team_id: selectedCompetitionTeamRegistrationId,
+      });
+      if (error) throw error;
+      return (data ?? []) as Array<{ roster_id: string; player_name: string; jersey_number: number; yellow_cards: number; red_cards: number; is_suspended: boolean; suspension_reason: string | null }>;
+    },
+  });
 
   useEffect(() => {
     if (!selectedMatchId || !selectedMatchDetail.data || !selectedCompetitionTeamRegistrationId) return;
@@ -363,6 +375,18 @@ function ClubOrganizationPortal() {
       is_captain: Boolean(player.is_captain),
     })) : []);
   }, [selectedMatchId, selectedMatchDetail.data, selectedCompetitionTeamRegistrationId]);
+
+  useEffect(() => {
+    if (!teamDisciplinary.data?.length) return;
+    const suspendedIds = new Set(teamDisciplinary.data.filter((row) => row.is_suspended).map((row) => row.roster_id));
+    if (suspendedIds.size === 0) return;
+    setLineupDraft((current) => {
+      const removed = current.filter((entry) => suspendedIds.has(entry.roster_id));
+      if (removed.length > 0) toast.warning("Pemain diskors otomatis dikeluarkan dari draft DSP.");
+      return current.filter((entry) => !suspendedIds.has(entry.roster_id));
+    });
+  }, [teamDisciplinary.data]);
+
   const availableRosterPlayers = useQuery(availableRosterPlayersQuery(selectedCompetitionTeamRegistrationId));
   const [transferScope, setTransferScope] = useState<"incoming" | "outgoing">("incoming");
   const transferQueue = useQuery({ ...transferQueueQuery(orgId, transferScope), enabled: portalTab === "transfers" });
@@ -1158,11 +1182,12 @@ function ClubOrganizationPortal() {
               <div className="space-y-2">
                 {(dspVerifiedRoster.data ?? []).filter((player:any) => player.screening_status === "verified").map((player:any) => {
                   const item = lineupDraft.find((entry) => entry.roster_id === player.roster_id);
+                  const disciplinary = teamDisciplinary.data?.find((row) => row.roster_id === player.roster_id);
                   const captainCount = lineupDraft.filter((entry) => entry.is_captain).length;
                   return (
                     <div key={player.roster_id} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-center">
-                      <div><p className="text-sm font-semibold">#{player.jersey_number} {player.full_name}</p><p className="text-xs text-muted-foreground">{player.position} · {player.football_id_code}</p></div>
-                      <Button type="button" size="sm" variant={item ? "default" : "outline"} onClick={() => setLineupDraft((current) => current.some((entry) => entry.roster_id === player.roster_id) ? current.filter((entry) => entry.roster_id !== player.roster_id) : [...current, { roster_id:player.roster_id, jersey_number:player.jersey_number, position:(player.position ?? player.position_name ?? "MF") as "GK" | "DF" | "MF" | "FW", is_starter:false, is_captain:false }])}>{item ? "Dipilih" : "Pilih"}</Button>
+                      <div><p className="text-sm font-semibold">#{player.jersey_number} {player.full_name}</p><p className="text-xs text-muted-foreground">{player.position} · {player.football_id_code}</p>{disciplinary?.is_suspended ? <Badge variant="destructive" className="mt-1 text-[10px]">Sanksi Larangan Bertanding: {disciplinary.suspension_reason}</Badge> : null}</div>
+                      <Button type="button" size="sm" variant={item ? "default" : "outline"} disabled={disciplinary?.is_suspended} onClick={() => setLineupDraft((current) => current.some((entry) => entry.roster_id === player.roster_id) ? current.filter((entry) => entry.roster_id !== player.roster_id) : [...current, { roster_id:player.roster_id, jersey_number:player.jersey_number, position:(player.position ?? player.position_name ?? "MF") as "GK" | "DF" | "MF" | "FW", is_starter:false, is_captain:false }])}>{disciplinary?.is_suspended ? "Diskors" : item ? "Dipilih" : "Pilih"}</Button>
                       {item ? <><Button type="button" size="sm" variant={item.is_starter ? "default" : "outline"} onClick={() => setLineupDraft((current) => current.map((entry) => entry.roster_id === player.roster_id ? { ...entry, is_starter:!entry.is_starter, is_captain:entry.is_captain && !entry.is_starter ? false : entry.is_captain } : entry))}>{item.is_starter ? "Starter" : "Cadangan"}</Button><Button type="button" size="sm" variant={item.is_captain ? "default" : "outline"} disabled={!item.is_starter || (captainCount > 0 && !item.is_captain)} onClick={() => setLineupDraft((current) => current.map((entry) => ({ ...entry, is_captain: entry.roster_id === player.roster_id })))}>Kapten</Button></> : null}
                     </div>
                   );
