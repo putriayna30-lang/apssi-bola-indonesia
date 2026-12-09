@@ -49,6 +49,11 @@ function TournamentOrganizerPortal() {
   const [awayTeamId, setAwayTeamId] = useState("");
   const [matchDate, setMatchDate] = useState("");
   const [matchVenue, setMatchVenue] = useState("");
+  const [refereeId, setRefereeId] = useState("");
+  const [ar1Id, setAr1Id] = useState("");
+  const [ar2Id, setAr2Id] = useState("");
+  const [fourthOfficialId, setFourthOfficialId] = useState("");
+  const [commissionerId, setCommissionerId] = useState("");
   const [homeScore, setHomeScore] = useState("0");
   const [awayScore, setAwayScore] = useState("0");
   const [eventTeamId, setEventTeamId] = useState("");
@@ -129,6 +134,19 @@ function TournamentOrganizerPortal() {
       const { data: rows, error } = await rpcClient.rpc("get_competition_team_roster", { _competition_team_id: selectedTeamRegistrationId });
       if (error) throw error;
       return rows ?? [] as any[];
+    },
+  });
+
+  const verifiedReferees = useQuery({
+    queryKey: ["verified-referees-for-match-officials"],
+    queryFn: async () => {
+      const { data, error } = await rpcClient
+        .from("referees")
+        .select("id,user_id,registration_number,profiles(full_name)")
+        .eq("status", "verified")
+        .order("registration_number", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
     },
   });
 
@@ -245,8 +263,20 @@ function TournamentOrganizerPortal() {
   const scheduleMutation = useMutation({
     mutationFn: async () => {
       if (!matchDate || !homeTeamId || !awayTeamId) throw new Error("Lengkapi tim dan jadwal laga.");
-      const { error } = await rpcClient.rpc("schedule_competition_match", { _competition_id: activeCompetitionId, _match_number: Number(matchNumber), _round_name: roundName, _home_team_id: homeTeamId, _away_team_id: awayTeamId, _match_date: new Date(matchDate).toISOString(), _venue: matchVenue || null, _notes: null });
+      if (!refereeId) throw new Error("Pilih Wasit Utama.");
+      const { data: matchId, error } = await rpcClient.rpc("schedule_competition_match", { _competition_id: activeCompetitionId, _match_number: Number(matchNumber), _round_name: roundName, _home_team_id: homeTeamId, _away_team_id: awayTeamId, _match_date: new Date(matchDate).toISOString(), _venue: matchVenue || null, _notes: null });
       if (error) throw error;
+      const createdMatchId = typeof matchId === "string" ? matchId : (matchId as any)?.match_id;
+      if (!createdMatchId) throw new Error("ID pertandingan tidak diterima setelah jadwal dibuat.");
+      const { error: officialsError } = await rpcClient.rpc("assign_match_officials", {
+        _match_id: createdMatchId,
+        _referee_id: refereeId,
+        _ar1_id: ar1Id || null,
+        _ar2_id: ar2Id || null,
+        _fourth_official_id: fourthOfficialId || null,
+        _match_commissioner_id: commissionerId || null,
+      });
+      if (officialsError) throw officialsError;
     },
     onSuccess: () => { toast.success("Pertandingan berhasil dijadwalkan."); setScheduleOpen(false); invalidateCompetition(); },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Penjadwalan gagal."),
@@ -292,6 +322,16 @@ function TournamentOrganizerPortal() {
       if (error || !printData) throw new Error("Data DSP belum lengkap untuk dicetak.");
       const payload = printData as any;
       const isHome = payload.header.home_team_name === payload.team.team_name;
+      const { data: officialRow } = await rpcClient
+        .from("matches")
+        .select("referee_user_id,match_commissioner_user_id")
+        .eq("id", matchId)
+        .maybeSingle();
+      const officialUserIds = [officialRow?.referee_user_id, officialRow?.match_commissioner_user_id].filter((id): id is string => Boolean(id));
+      const { data: officialProfiles } = officialUserIds.length
+        ? await rpcClient.from("profiles").select("id,full_name").in("id", officialUserIds)
+        : { data: [] as Array<{ id: string; full_name: string }> };
+      const profileNames = new Map((officialProfiles ?? []).map((profile: any) => [profile.id, profile.full_name]));
       const exportData: MatchDspExportData = {
         matchId: payload.header.match_id,
         competitionId: payload.header.competition_id,
@@ -310,6 +350,8 @@ function TournamentOrganizerPortal() {
         headCoachName: payload.head_coach?.coach_name,
         headCoachLicense: payload.head_coach?.apssi_license,
         headCoachKta: payload.head_coach?.kta_number,
+        refereeName: officialRow?.referee_user_id ? profileNames.get(officialRow.referee_user_id) : null,
+        matchCommissionerName: officialRow?.match_commissioner_user_id ? profileNames.get(officialRow.match_commissioner_user_id) : null,
         starters: payload.starters ?? [],
         substitutes: payload.substitutes ?? [],
       };
@@ -373,7 +415,7 @@ function TournamentOrganizerPortal() {
       <Dialog open={reviewOpen} onOpenChange={setReviewOpen}><DialogContent><DialogHeader><DialogTitle>Setujui Tim &amp; Tempatkan Grup</DialogTitle></DialogHeader><Label>Nama Grup</Label><Input value={groupName} onChange={(event) => setGroupName(event.target.value)} placeholder="Contoh: Grup A" /><DialogFooter><Button variant="outline" onClick={() => setReviewOpen(false)}>Batal</Button><Button onClick={() => reviewMutation.mutate("approved")}>Setujui Tim</Button></DialogFooter></DialogContent></Dialog>
       <Dialog open={rejectionOpen} onOpenChange={setRejectionOpen}><DialogContent><DialogHeader><DialogTitle>Tolak Pendaftaran Tim</DialogTitle></DialogHeader><Label>Alasan Penolakan</Label><Textarea value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} /><DialogFooter><Button variant="outline" onClick={() => setRejectionOpen(false)}>Batal</Button><Button variant="destructive" onClick={() => reviewMutation.mutate("rejected")}>Tolak Pendaftaran</Button></DialogFooter></DialogContent></Dialog>
 
-      <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}><DialogContent><DialogHeader><DialogTitle>Jadwalkan Pertandingan Baru</DialogTitle></DialogHeader><div className="grid gap-3"><Label>Nomor Pertandingan</Label><Input type="number" min={1} value={matchNumber} onChange={(event) => setMatchNumber(event.target.value)} /><Label>Babak</Label><Input value={roundName} onChange={(event) => setRoundName(event.target.value)} /><Label>Tuan Rumah</Label><Select value={homeTeamId} onValueChange={setHomeTeamId}><SelectTrigger><SelectValue placeholder="Pilih tim" /></SelectTrigger><SelectContent>{approvedTeams.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.teams?.name}</SelectItem>)}</SelectContent></Select><Label>Tamu</Label><Select value={awayTeamId} onValueChange={setAwayTeamId}><SelectTrigger><SelectValue placeholder="Pilih tim" /></SelectTrigger><SelectContent>{approvedTeams.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.teams?.name}</SelectItem>)}</SelectContent></Select><Label>Tanggal &amp; Jam</Label><Input type="datetime-local" value={matchDate} onChange={(event) => setMatchDate(event.target.value)} /><Label>Venue</Label><Input value={matchVenue} onChange={(event) => setMatchVenue(event.target.value)} /></div><DialogFooter><Button variant="outline" onClick={() => setScheduleOpen(false)}>Batal</Button><Button onClick={() => scheduleMutation.mutate()}>Jadwalkan</Button></DialogFooter></DialogContent></Dialog>
+      <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}><DialogContent className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>Jadwalkan Pertandingan Baru</DialogTitle></DialogHeader><div className="grid gap-3"><Label>Nomor Pertandingan</Label><Input type="number" min={1} value={matchNumber} onChange={(event) => setMatchNumber(event.target.value)} /><Label>Babak</Label><Input value={roundName} onChange={(event) => setRoundName(event.target.value)} /><Label>Tuan Rumah</Label><Select value={homeTeamId} onValueChange={setHomeTeamId}><SelectTrigger><SelectValue placeholder="Pilih tim" /></SelectTrigger><SelectContent>{approvedTeams.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.teams?.name}</SelectItem>)}</SelectContent></Select><Label>Tamu</Label><Select value={awayTeamId} onValueChange={setAwayTeamId}><SelectTrigger><SelectValue placeholder="Pilih tim" /></SelectTrigger><SelectContent>{approvedTeams.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.teams?.name}</SelectItem>)}</SelectContent></Select><Label>Tanggal &amp; Jam</Label><Input type="datetime-local" value={matchDate} onChange={(event) => setMatchDate(event.target.value)} /><Label>Venue</Label><Input value={matchVenue} onChange={(event) => setMatchVenue(event.target.value)} /><Label>Wasit Utama</Label><Select value={refereeId} onValueChange={setRefereeId}><SelectTrigger><SelectValue placeholder="Pilih wasit terverifikasi" /></SelectTrigger><SelectContent>{verifiedReferees.data?.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.profiles?.full_name} · {row.registration_number}</SelectItem>)}</SelectContent></Select><Label>Asisten Wasit 1 (Opsional)</Label><Select value={ar1Id} onValueChange={setAr1Id}><SelectTrigger><SelectValue placeholder="Pilih asisten wasit" /></SelectTrigger><SelectContent>{verifiedReferees.data?.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.profiles?.full_name} · {row.registration_number}</SelectItem>)}</SelectContent></Select><Label>Asisten Wasit 2 (Opsional)</Label><Select value={ar2Id} onValueChange={setAr2Id}><SelectTrigger><SelectValue placeholder="Pilih asisten wasit" /></SelectTrigger><SelectContent>{verifiedReferees.data?.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.profiles?.full_name} · {row.registration_number}</SelectItem>)}</SelectContent></Select><Label>Official Keempat (Opsional)</Label><Select value={fourthOfficialId} onValueChange={setFourthOfficialId}><SelectTrigger><SelectValue placeholder="Pilih official keempat" /></SelectTrigger><SelectContent>{verifiedReferees.data?.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.profiles?.full_name} · {row.registration_number}</SelectItem>)}</SelectContent></Select><Label>Pengawas Pertandingan (Match Commissioner)</Label><Select value={commissionerId} onValueChange={setCommissionerId}><SelectTrigger><SelectValue placeholder="Pilih pengawas pertandingan" /></SelectTrigger><SelectContent>{verifiedReferees.data?.map((row:any) => <SelectItem key={row.id} value={row.id}>{row.profiles?.full_name} · {row.registration_number}</SelectItem>)}</SelectContent></Select></div><DialogFooter><Button variant="outline" onClick={() => setScheduleOpen(false)}>Batal</Button><Button onClick={() => scheduleMutation.mutate()} disabled={scheduleMutation.isPending}>Jadwalkan</Button></DialogFooter></DialogContent></Dialog>
 
       <Dialog open={scoreOpen} onOpenChange={setScoreOpen}><DialogContent><DialogHeader><DialogTitle>Input Skor &amp; Selesai</DialogTitle></DialogHeader><div className="grid grid-cols-2 gap-3"><div><Label>Skor Tuan Rumah</Label><Input type="number" min={0} value={homeScore} onChange={(event) => setHomeScore(event.target.value)} /></div><div><Label>Skor Tamu</Label><Input type="number" min={0} value={awayScore} onChange={(event) => setAwayScore(event.target.value)} /></div></div><DialogFooter><Button variant="outline" onClick={() => setScoreOpen(false)}>Batal</Button><Button onClick={() => scoreMutation.mutate()}>Simpan Hasil</Button></DialogFooter></DialogContent></Dialog>
 

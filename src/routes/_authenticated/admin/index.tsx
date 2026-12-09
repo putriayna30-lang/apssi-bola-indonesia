@@ -185,6 +185,7 @@ function SuperAdminCommandCenter() {
                 <div className="grid gap-3 md:grid-cols-3">
                   <LinkCard to="/admin/verifikasi" icon={FileCheck2} title="Verifikasi Identitas" badge={`${metrics?.pendingIdentityVerifications ?? 0} menunggu`} />
                   <LinkCard to="/admin/pelatih" icon={Award} title="Lisensi Pelatih APSSI" badge={`${metrics?.pendingCoachLicenses ?? 0} menunggu`} />
+                  <LinkCard to="/admin/wasit" icon={ShieldCheck} title="Verifikasi Wasit PSSI" badge="Komite Wasit" />
                   <LinkCard to="/admin/kompetisi" icon={Trophy} title="Kompetisi & Kelas" badge={`${metrics?.totalActiveCompetitions ?? 0} aktif`} />
                 </div>
                 <Button onClick={() => setGrantOpen(true)} className="gap-2"><Gavel className="size-4" />Buka Dialog Penugasan Mandat</Button>
@@ -194,7 +195,7 @@ function SuperAdminCommandCenter() {
 
               <TabsContent value="mandates" className="mt-4 space-y-4"><div className="flex justify-end"><Button onClick={() => setGrantOpen(true)} className="gap-2">+ Terbitkan Mandat SK Pengurus Baru</Button></div><Card><CardHeader><CardTitle>Mandat Aktif</CardTitle></CardHeader><CardContent className="space-y-2">{activeMandates.length === 0 ? <p className="text-xs text-muted-foreground">Belum ada mandat aktif.</p> : activeMandates.map((mandate) => <div key={mandate.id} className="flex items-center justify-between gap-3 rounded-xl border p-3"><div><p className="text-sm font-bold">{mandate.position}</p><p className="text-xs text-muted-foreground">SK {mandate.sk_number} · {mandate.role}</p></div><Button variant="outline" size="sm" onClick={() => { setRevokeId(mandate.id); setRevokeOpen(true); }}>Cabut Mandat</Button></div>)}</CardContent></Card></TabsContent>
 
-              <TabsContent value="master" className="mt-4"><div className="grid gap-3 md:grid-cols-2"><MasterCard icon={Users} title="Direktori Atlet" value={metrics?.totalAthletes ?? 0} to="/verifikasi" /><MasterCard icon={Building2} title="Klub / SSB Terafiliasi" value={metrics?.totalClubs ?? 0} to="/organisasi" /><MasterCard icon={Award} title="Pelatih Berlisensi" value={metrics?.totalCoaches ?? 0} to="/admin/pelatih" /><MasterCard icon={Trophy} title="Arsip Kompetisi" value={metrics?.totalActiveCompetitions ?? 0} to="/admin/kompetisi" /></div></TabsContent>
+              <TabsContent value="master" className="mt-4"><div className="grid gap-3 md:grid-cols-2"><MasterCard icon={Users} title="Direktori Atlet" value={metrics?.totalAthletes ?? 0} to="/verifikasi" /><MasterCard icon={Building2} title="Klub / SSB Terafiliasi" value={metrics?.totalClubs ?? 0} to="/organisasi" /><MasterCard icon={Award} title="Pelatih Berlisensi" value={metrics?.totalCoaches ?? 0} to="/admin/pelatih" /><MasterCard icon={ShieldCheck} title="Wasit PSSI Terverifikasi" value={0} to="/admin/wasit" /><MasterCard icon={Trophy} title="Arsip Kompetisi" value={metrics?.totalActiveCompetitions ?? 0} to="/admin/kompetisi" /></div></TabsContent>
 
               <TabsContent value="audit" className="mt-4"><div className="grid gap-4 lg:grid-cols-2"><AuditCard title="Audit Sistem" rows={auditLogs} /><AuditCard title="Akses Data Sensitif" rows={accessLogs} /></div></TabsContent>
 

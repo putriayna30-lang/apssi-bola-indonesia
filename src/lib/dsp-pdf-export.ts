@@ -32,6 +32,8 @@ export interface MatchDspExportData {
   headCoachName?: string | null;
   headCoachLicense?: string | null;
   headCoachKta?: string | null;
+  refereeName?: string | null;
+  matchCommissionerName?: string | null;
   starters: MatchDspPlayerItem[];
   substitutes: MatchDspPlayerItem[];
 }
@@ -172,8 +174,8 @@ export async function exportMatchDspOfficialPdf(data: MatchDspExportData): Promi
   const sigColWidth = (pageWidth - sigStartX - margin) / 3;
   const signatures = [
     { title: "Manajer / Pelatih Klub", subtitle: data.teamName, line: data.headCoachName || "Tanda Tangan & Nama Terang" },
-    { title: "Pengawas Pertandingan", subtitle: "Match Commissioner PSSI", line: "( ................................................ )" },
-    { title: "Wasit Utama", subtitle: "Referee PSSI", line: "( ................................................ )" },
+    { title: "Pengawas Pertandingan", subtitle: "Match Commissioner PSSI", line: data.matchCommissionerName || "( ................................................ )" },
+    { title: "Wasit Utama", subtitle: "Referee PSSI", line: data.refereeName || "( ................................................ )" },
   ];
   signatures.forEach((signature, index) => {
     const colX = sigStartX + index * sigColWidth + sigColWidth / 2;
